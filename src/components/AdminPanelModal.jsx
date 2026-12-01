@@ -26,6 +26,7 @@ export const DEFAULT_ADMIN_CONFIG = {
   siteSubtitle: 'Arduino টেস্ট করুন, হার্ডওয়্যার নষ্ট করার আগেই',
   footerText: 'RoboTest Lab v2.0 • React + Vite + Tailwind CSS • All in One Tech',
   adminPin: '', // empty = no lock; user can set a PIN
+  guestLimitMinutes: 10, // after 10 minutes, prompt login or switch to Lite Mode
   features: {
     requireLogin: false,
     allowGuest: true,
@@ -407,6 +408,19 @@ export default function AdminPanelModal({
                         value={config.adminPin}
                         onChange={(e) => onUpdateConfig({ ...config, adminPin: e.target.value })}
                         placeholder="খালি রাখলে লক থাকবে না"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">ফ্রি গেস্ট সময়সীমা (মিনিট, 0 = আনলিমিটেড)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        value={config.guestLimitMinutes ?? 10}
+                        onChange={(e) =>
+                          onUpdateConfig({ ...config, guestLimitMinutes: Math.max(0, Number(e.target.value) || 0) })
+                        }
                         className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       />
                     </div>

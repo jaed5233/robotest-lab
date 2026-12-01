@@ -47,6 +47,9 @@ export default function App() {
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [showLoginView, setShowLoginView] = useState(false);
+  const [guestSeconds, setGuestSeconds] = useState(() => Number(sessionStorage.getItem('rtl_guest_sec') || 0));
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [liteMode, setLiteMode] = useState(false);
   const [currentUser, setCurrentUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('rtl_user')) || null; }
     catch { return null; }
@@ -215,6 +218,9 @@ export default function App() {
       if (fbUser) {
         setCurrentUser(fbUser);
         setShowLoginView(false);
+        setShowLimitModal(false);
+        setLiteMode(false);
+        sessionStorage.removeItem('rtl_guest_sec');
         if (fbUser.savedSettings) {
           const s = fbUser.savedSettings;
           if (s.board) setBoard(s.board);
@@ -260,6 +266,33 @@ export default function App() {
     if (!isFirebaseConfigured() || currentUser?.role !== 'admin') return;
     return subscribeRealtimeUserStats(setRealtimeStats);
   }, [currentUser?.role]);
+
+  // 10-Minute Free Guest Timer -> Prompts Login or activates Lite Learning Mode
+  const guestLimitSec = (adminConfig.guestLimitMinutes ?? 10) * 60;
+  useEffect(() => {
+    if (currentUser?.uid || guestLimitSec <= 0) {
+      setShowLimitModal(false);
+      setLiteMode(false);
+      return;
+    }
+    const interval = setInterval(() => {
+      setGuestSeconds((prev) => {
+        const next = prev + 1;
+        sessionStorage.setItem('rtl_guest_sec', String(next));
+        if (next === guestLimitSec) {
+          setShowLimitModal(true);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [currentUser?.uid, guestLimitSec]);
+
+  useEffect(() => {
+    if (!currentUser?.uid && guestLimitSec > 0 && guestSeconds >= guestLimitSec && !liteMode) {
+      setShowLimitModal(true);
+    }
+  }, [currentUser?.uid, guestLimitSec, guestSeconds, liteMode]);
 
   const visibleProjects = useMemo(() => {
     const base = READY_PROJECTS.filter((p) => !(adminConfig.disabledProjects || []).includes(p.id));
@@ -376,6 +409,11 @@ export default function App() {
   };
 
   const handleRun = () => {
+    if (liteMode && !currentUser?.uid) {
+      showToast('Lite Mode-এ সিমুলেশন লক আছে — সব ফিচার আনলক করতে Login করুন');
+      setShowLimitModal(true);
+      return;
+    }
     if (validation.hasFatalSyntax) {
       simRef.current?.stop();
       setActiveTab('checks');
@@ -674,6 +712,65 @@ export default function App() {
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 bg-amber-400 text-slate-950 text-xs font-semibold px-3.5 py-2 rounded-lg shadow-xl">
           {toast}
+        </div>
+      )}
+
+      {/* Lite Learning Mode Banner (when 10-min limit reached without login) */}
+      {liteMode && !currentUser?.uid && (
+        <div className="bg-amber-950/90 border-b border-amber-500/50 px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            📖 <strong>Lite Learning Mode চালু আছে</strong> — ফ্রি {adminConfig.guestLimitMinutes ?? 10} মিনিট শেষ। আপনি প্রজেক্ট, কোড ও গাইড দেখতে পারবেন; সিমুলেট ও ক্লাউড সেভ আনলক করতে লগইন করুন।
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowLoginView(true)}
+            className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] px-3 py-1 rounded-lg cursor-pointer"
+          >
+            Login করে সব আনলক করুন
+          </button>
+        </div>
+      )}
+
+      {/* 10-Minute Login Request Modal */}
+      {showLimitModal && !currentUser?.uid && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border-2 border-amber-400/60 rounded-2xl shadow-2xl max-w-md w-full p-6 flex flex-col gap-4 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-2xl">
+              ⏱️
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-white">
+                আপনি {adminConfig.guestLimitMinutes ?? 10} মিনিটের বেশি ব্যবহার করেছেন!
+              </h3>
+              <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                আপনার সার্কিট ও কোড ক্লাউডে সেভ রাখতে এবং আনলিমিটেড সিমুলেশন চালাতে অনুগ্রহ করে ফ্রি অ্যাকাউন্টে লগইন করুন।
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLimitModal(false);
+                  setShowLoginView(true);
+                }}
+                className="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs py-2.5 rounded-xl shadow cursor-pointer transition"
+              >
+                🔑 লগইন / ফ্রি অ্যাকাউন্ট তৈরি করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLimitModal(false);
+                  setLiteMode(true);
+                  setMainMode('dashboard');
+                  showToast('📖 Lite Learning Mode চালু হয়েছে! প্রজেক্ট ও কোড গাইড দেখতে পারবেন।');
+                }}
+                className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium py-2.5 rounded-xl border border-slate-700 cursor-pointer transition"
+              >
+                📖 লগইন ছাড়াই Lite Learning Mode চালু করুন
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
