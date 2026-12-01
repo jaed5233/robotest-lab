@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -18,6 +18,7 @@ import { solveWorkbenchCircuit } from './engine/netlist';
 import { READY_PROJECTS } from './engine/readyProjects';
 import LibraryManagerModal from './components/LibraryManagerModal';
 import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelModal';
+import LoginPage from './components/LoginPage';
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 
 export default function App() {
@@ -33,6 +34,10 @@ export default function App() {
   const [mainMode, setMainMode] = useState('workbench'); // 'workbench' | 'code'
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('rtl_user')) || null; }
+    catch { return null; }
+  });
   const [adminConfig, setAdminConfig] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('rtl_admin_config'));
@@ -387,7 +392,30 @@ export default function App() {
     simRef.current?.setSoundEnabled(next);
   };
 
+  const handleLoginSuccess = (user) => {
+    setCurrentUser(user);
+    localStorage.setItem('rtl_user', JSON.stringify(user));
+    showToast(`স্বাগতম, ${user.name}!`);
+  };
+
+  const handleLogout = () => {
+    simRef.current?.stop();
+    setCurrentUser(null);
+    localStorage.removeItem('rtl_user');
+  };
+
   const boardSpec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+
+  if (adminConfig.features.requireLogin && !currentUser) {
+    return (
+      <LoginPage
+        siteTitle={adminConfig.siteTitle}
+        siteSubtitle={adminConfig.siteSubtitle}
+        allowGuest={adminConfig.features.allowGuest}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
@@ -515,15 +543,29 @@ export default function App() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setAdminOpen(true)}
-                title="Admin Control Panel"
-                className="inline-flex items-center gap-1 bg-purple-800/80 hover:bg-purple-700 text-amber-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-purple-500/50 transition cursor-pointer"
-              >
-                <Shield className="w-3.5 h-3.5" />
-                Admin
-              </button>
+              {(!adminConfig.features.requireLogin || currentUser?.role === 'admin') && (
+                <button
+                  type="button"
+                  onClick={() => setAdminOpen(true)}
+                  title="Admin Control Panel"
+                  className="inline-flex items-center gap-1 bg-purple-800/80 hover:bg-purple-700 text-amber-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-purple-500/50 transition cursor-pointer"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  Admin
+                </button>
+              )}
+
+              {currentUser && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title={`লগআউট (${currentUser.name})`}
+                  className="inline-flex items-center gap-1 bg-slate-800 hover:bg-rose-800 text-slate-300 hover:text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  {currentUser.name}
+                </button>
+              )}
             </div>
           </div>
         </div>

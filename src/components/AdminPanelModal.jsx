@@ -23,6 +23,8 @@ export const DEFAULT_ADMIN_CONFIG = {
   footerText: 'RoboTest Lab v2.0 • React + Vite + Tailwind CSS • All in One Tech',
   adminPin: '', // empty = no lock; user can set a PIN
   features: {
+    requireLogin: true,
+    allowGuest: true,
     showWorkbench: true,
     showCodeMode: true,
     showReadyProjects: true,
@@ -280,6 +282,8 @@ export default function AdminPanelModal({
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {[
+                        ['requireLogin', 'লগইন পেজ বাধ্যতামূলক করুন (Login Page)'],
+                        ['allowGuest', 'Guest হিসেবে প্রবেশের অনুমতি দিন'],
                         ['showWorkbench', 'Circuit Workbench ট্যাব দেখান'],
                         ['showCodeMode', 'Code & Simulate ট্যাব দেখান'],
                         ['showReadyProjects', 'Ready Projects ড্রপডাউন দেখান'],
