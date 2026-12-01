@@ -11,6 +11,8 @@ import {
   Cloud,
   Play,
   Wrench,
+  Users,
+  Activity,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../engine/firebase';
 import { PALETTE_COMPONENTS } from './workbench/ComponentPalette';
@@ -22,6 +24,7 @@ export default function AdminDashboard({
   installedLibs,
   canvasComponents,
   wires,
+  realtimeStats = { totalUsers: 0, onlineNow: 1, usersList: [] },
   onOpenAdminPanel,
   onOpenLibraries,
   onSwitchMode,
@@ -76,13 +79,32 @@ export default function AdminDashboard({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="bg-emerald-950/50 border border-emerald-700/60 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-emerald-300 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              লাইভ অনলাইন
+            </div>
+            <div className="text-xl font-bold text-white mt-0.5">{realtimeStats.onlineNow} জন</div>
+          </div>
+          <Activity className="w-6 h-6 text-emerald-400/80" />
+        </div>
+
+        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400">মোট ইউজার</div>
+            <div className="text-xl font-bold text-cyan-300 mt-0.5">{realtimeStats.totalUsers} জন</div>
+          </div>
+          <Users className="w-6 h-6 text-cyan-400/70" />
+        </div>
+
         <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
           <div>
             <div className="text-[11px] text-slate-400">Ready Projects</div>
             <div className="text-xl font-bold text-amber-300 mt-0.5">{visibleProjects.length}</div>
           </div>
-          <FolderKanban className="w-7 h-7 text-purple-400/70" />
+          <FolderKanban className="w-6 h-6 text-purple-400/70" />
         </div>
 
         <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
@@ -92,7 +114,7 @@ export default function AdminDashboard({
               {activeTools}/{PALETTE_COMPONENTS.length}
             </div>
           </div>
-          <Wrench className="w-7 h-7 text-emerald-400/70" />
+          <Wrench className="w-6 h-6 text-emerald-400/70" />
         </div>
 
         <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
@@ -100,17 +122,17 @@ export default function AdminDashboard({
             <div className="text-[11px] text-slate-400">Enabled Boards</div>
             <div className="text-xl font-bold text-cyan-300 mt-0.5">{activeBoards}/4</div>
           </div>
-          <Cpu className="w-7 h-7 text-cyan-400/70" />
+          <Cpu className="w-6 h-6 text-cyan-400/70" />
         </div>
 
         <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
           <div>
-            <div className="text-[11px] text-slate-400">Cloud Security</div>
-            <div className="text-sm font-bold text-emerald-300 mt-1">
-              {fbReady ? 'Firebase Connected' : 'Local Only'}
+            <div className="text-[11px] text-slate-400">Cloud Sync</div>
+            <div className="text-xs font-bold text-emerald-300 mt-1">
+              {fbReady ? 'Firebase Live' : 'Local Only'}
             </div>
           </div>
-          <Cloud className="w-7 h-7 text-amber-300/70" />
+          <Cloud className="w-6 h-6 text-amber-300/70" />
         </div>
       </div>
 

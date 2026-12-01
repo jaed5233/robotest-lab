@@ -29,6 +29,8 @@ import {
   saveUserSettingsToCloud,
   loadAdminConfigFromCloud,
   saveAdminConfigToCloud,
+  startPresenceHeartbeat,
+  subscribeRealtimeUserStats,
 } from './engine/firebase';
 
 export default function App() {
@@ -48,6 +50,7 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('rtl_user')) || null; }
     catch { return null; }
   });
+  const [realtimeStats, setRealtimeStats] = useState({ totalUsers: 0, onlineNow: 1, usersList: [] });
   const [adminConfig, setAdminConfig] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('rtl_admin_config'));
@@ -243,6 +246,18 @@ export default function App() {
     }, 1200);
     return () => clearTimeout(timer);
   }, [currentUser?.uid, board, code, canvasComponents, wires, installedLibs]);
+
+  // Real-time presence heartbeat for live online user counter
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    return startPresenceHeartbeat(currentUser);
+  }, [currentUser?.uid, currentUser?.name, currentUser?.role]);
+
+  // Real-time Admin stats listener (Total Users + Live Online Now)
+  useEffect(() => {
+    if (!isFirebaseConfigured() || currentUser?.role !== 'admin') return;
+    return subscribeRealtimeUserStats(setRealtimeStats);
+  }, [currentUser?.role]);
 
   const visibleProjects = useMemo(() => {
     const base = READY_PROJECTS.filter((p) => !(adminConfig.disabledProjects || []).includes(p.id));
@@ -690,6 +705,7 @@ export default function App() {
               installedLibs={installedLibs}
               canvasComponents={canvasComponents}
               wires={wires}
+              realtimeStats={realtimeStats}
               onOpenAdminPanel={() => setAdminOpen(true)}
               onOpenLibraries={() => setLibModalOpen(true)}
               onSwitchMode={setMainMode}
@@ -922,6 +938,8 @@ export default function App() {
           showToast('Admin settings reset to default');
         }}
         stats={{
+          onlineNow: realtimeStats.onlineNow,
+          totalUsers: realtimeStats.totalUsers,
           totalProjects: visibleProjects.length,
           activeTools: PALETTE_COMPONENTS.length - (adminConfig.disabledTools?.length || 0),
           installedLibs: installedLibs.length,

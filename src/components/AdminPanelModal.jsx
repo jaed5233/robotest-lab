@@ -496,8 +496,10 @@ export default function AdminPanelModal({
               {/* ── SYSTEM & DATA ── */}
               {tab === 'system' && (
                 <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {[
+                      ['● Live Online Now', `${stats.onlineNow ?? 1} জন`],
+                      ['Registered Users', `${stats.totalUsers ?? 0} জন`],
                       ['Total Projects', stats.totalProjects],
                       ['Active Tools', `${stats.activeTools}/${PALETTE_COMPONENTS.length}`],
                       ['Installed Libs', stats.installedLibs],

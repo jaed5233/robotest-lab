@@ -13,6 +13,9 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc,
+  collection,
+  onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
 
@@ -57,7 +60,6 @@ export async function firebaseSignUp(name, email, password) {
   if (name.trim()) {
     await updateProfile(cred.user, { displayName: name.trim() });
   }
-  // Create user document with student role (admin role can ONLY be set in Firebase Console)
   await setDoc(
     doc(db, 'users', cred.user.uid),
     {
@@ -95,11 +97,21 @@ export function subscribeFirebaseAuth(callback) {
     let role = 'student';
     let savedSettings = null;
     try {
-      const snap = await getDoc(doc(db, 'users', fbUser.uid));
+      const userRef = doc(db, 'users', fbUser.uid);
+      const snap = await getDoc(userRef);
       if (snap.exists()) {
         const data = snap.data();
         role = data.role === 'admin' ? 'admin' : 'student';
         savedSettings = data.settings || null;
+      } else {
+        // Auto-create user document if user registered before Firestore rules were published
+        await setDoc(userRef, {
+          name: fbUser.displayName || fbUser.email?.split('@')[0] || 'User',
+          email: fbUser.email,
+          role: 'student',
+          createdAt: serverTimestamp(),
+          settings: {},
+        });
       }
     } catch {
       // Firestore rules or offline fallback
@@ -150,4 +162,96 @@ export async function saveAdminConfigToCloud(config) {
   } catch {
     // non-admin or offline
   }
+}
+
+/**
+ * Tracks real-time active users in Firestore `presence/{sessionId}` collection.
+ * Refreshes every 40 seconds and cleans up on tab close / logout.
+ */
+export function startPresenceHeartbeat(user) {
+  if (!db) return () => {};
+  const sessionId =
+    user?.uid ||
+    sessionStorage.getItem('rtl_session_id') ||
+    (() => {
+      const id = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem('rtl_session_id', id);
+      return id;
+    })();
+
+  const ref = doc(db, 'presence', sessionId);
+  const ping = () => {
+    setDoc(
+      ref,
+      {
+        uid: user?.uid || null,
+        name: user?.name || 'Guest',
+        role: user?.role || 'guest',
+        lastSeenMs: Date.now(),
+        lastSeen: serverTimestamp(),
+      },
+      { merge: true }
+    ).catch(() => {});
+  };
+
+  ping();
+  const interval = setInterval(ping, 40000);
+  const handleUnload = () => {
+    deleteDoc(ref).catch(() => {});
+  };
+  window.addEventListener('beforeunload', handleUnload);
+
+  return () => {
+    clearInterval(interval);
+    window.removeEventListener('beforeunload', handleUnload);
+    deleteDoc(ref).catch(() => {});
+  };
+}
+
+/**
+ * Real-time Admin listener for Total Registered Users + Live Active Online Users.
+ */
+export function subscribeRealtimeUserStats(callback) {
+  if (!db) {
+    callback({ totalUsers: 0, onlineNow: 1, usersList: [] });
+    return () => {};
+  }
+
+  let state = { totalUsers: 0, onlineNow: 1, usersList: [] };
+  const emit = () => callback({ ...state });
+
+  const unsubUsers = onSnapshot(
+    collection(db, 'users'),
+    (snap) => {
+      const list = snap.docs.map((d) => ({
+        uid: d.id,
+        name: d.data().name || 'User',
+        email: d.data().email || '',
+        role: d.data().role || 'student',
+      }));
+      state.totalUsers = list.length;
+      state.usersList = list;
+      emit();
+    },
+    () => {}
+  );
+
+  const unsubPresence = onSnapshot(
+    collection(db, 'presence'),
+    (snap) => {
+      const now = Date.now();
+      const active = snap.docs.filter((d) => {
+        const ms = d.data().lastSeenMs || 0;
+        return now - ms < 120000; // active within last 2 minutes
+      });
+      state.onlineNow = Math.max(1, active.length);
+      emit();
+    },
+    () => {}
+  );
+
+  return () => {
+    unsubUsers();
+    unsubPresence();
+  };
 }
