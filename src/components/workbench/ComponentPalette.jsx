@@ -519,7 +519,7 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
   };
 
   return (
-    <aside className="w-[235px] min-w-[215px] bg-slate-900 border-l border-slate-700/70 flex flex-col overflow-hidden rounded-r-xl">
+    <aside className="w-full md:w-[235px] md:min-w-[215px] max-h-[270px] md:max-h-none bg-slate-900 border-t md:border-t-0 md:border-l border-slate-700/70 flex flex-col overflow-hidden rounded-b-xl md:rounded-b-none md:rounded-r-xl shrink-0">
       {/* Panel Header */}
       <div className="px-3 py-2.5 border-b border-slate-700/70 bg-slate-950/70">
         <div className="flex items-center justify-between">
@@ -563,7 +563,7 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
       </div>
 
       {/* Component Grid */}
-      <div className="flex-1 p-2 grid grid-cols-2 gap-1.5 overflow-y-auto content-start">
+      <div className="flex-1 p-2 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 gap-1.5 overflow-y-auto content-start">
         {filtered.map((comp) => (
           <div
             key={comp.type}
@@ -580,7 +580,7 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
                   e.stopPropagation();
                   onQuickAdd(comp);
                 }}
-                className="opacity-0 group-hover:opacity-100 absolute top-1 right-1 w-4 h-4 rounded bg-amber-400 text-slate-950 flex items-center justify-center transition cursor-pointer"
+                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 absolute top-1 right-1 w-4 h-4 rounded bg-amber-400 text-slate-950 flex items-center justify-center transition cursor-pointer"
                 title="ওয়ার্কশপে যোগ করুন"
               >
                 <Plus className="w-3 h-3" />

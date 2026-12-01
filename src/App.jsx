@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LayoutDashboard } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -19,6 +19,8 @@ import { READY_PROJECTS } from './engine/readyProjects';
 import LibraryManagerModal from './components/LibraryManagerModal';
 import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelModal';
 import LoginPage from './components/LoginPage';
+import AdminDashboard from './components/AdminDashboard';
+import UserDashboard from './components/UserDashboard';
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 import {
   isFirebaseConfigured,
@@ -39,7 +41,7 @@ export default function App() {
   });
   const [selectedPinFromBoard, setSelectedPinFromBoard] = useState('');
   const [activeTab, setActiveTab] = useState('checks');
-  const [mainMode, setMainMode] = useState('workbench'); // 'workbench' | 'code'
+  const [mainMode, setMainMode] = useState('dashboard'); // 'dashboard' | 'workbench' | 'code'
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(() => {
@@ -478,18 +480,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      {/* Sticky Studio Top Bar */}
-      <header className="sticky top-0 z-40 bg-gradient-to-r from-purple-950/95 via-purple-900/95 to-slate-900/95 backdrop-blur-md border-b border-purple-700/50 px-4 py-2.5 shadow-lg">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center shadow-md shadow-amber-400/20">
+      {/* Sticky Studio Top Bar (Mobile Optimized) */}
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-purple-950/95 via-purple-900/95 to-slate-900/95 backdrop-blur-md border-b border-purple-700/50 px-2.5 py-2 md:px-4 md:py-2.5 shadow-lg">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-amber-400 text-slate-950 font-black text-sm md:text-base flex items-center justify-center shadow-md shadow-amber-400/20 shrink-0">
               RT
             </div>
             <div>
-              <h1 className="text-base md:text-lg font-bold tracking-tight text-white leading-tight">
+              <h1 className="text-sm md:text-lg font-bold tracking-tight text-white leading-tight">
                 {adminConfig.siteTitle}
               </h1>
-              <p className="text-[11px] text-purple-200">
+              <p className="hidden sm:block text-[11px] text-purple-200">
                 {adminConfig.siteSubtitle}
               </p>
             </div>
@@ -636,13 +638,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Mode Tabs */}
-      <div className="max-w-[1600px] w-full mx-auto px-4 pt-2 flex gap-1">
+      {/* Mode Tabs (Mobile Scrollable) */}
+      <div className="max-w-[1600px] w-full mx-auto px-3 md:px-4 pt-2 flex gap-1 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setMainMode('dashboard')}
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer shrink-0 ${mainMode === 'dashboard'
+              ? 'border-amber-400 text-amber-300 bg-slate-900/80'
+              : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+        >
+          <LayoutDashboard className="w-3.5 h-3.5" />
+          {currentUser?.role === 'admin' ? 'Admin Dashboard' : 'Dashboard'}
+        </button>
         {adminConfig.features.showWorkbench && (
           <button
             type="button"
             onClick={() => setMainMode('workbench')}
-            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'workbench'
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer shrink-0 ${mainMode === 'workbench'
                 ? 'border-amber-400 text-amber-300 bg-slate-900/80'
                 : 'border-transparent text-slate-400 hover:text-white'
               }`}
@@ -655,7 +668,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMainMode('code')}
-            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'code'
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer shrink-0 ${mainMode === 'code'
                 ? 'border-amber-400 text-amber-300 bg-slate-900/80'
                 : 'border-transparent text-slate-400 hover:text-white'
               }`}
@@ -666,11 +679,51 @@ export default function App() {
         )}
       </div>
 
-      {/* ── WORKBENCH MODE (Tinkercad-style) ── */}
+      {/* ── ROLE-BASED DASHBOARD (Admin vs Regular User) ── */}
+      {mainMode === 'dashboard' && (
+        <main className="flex-1">
+          {currentUser?.role === 'admin' ? (
+            <AdminDashboard
+              user={currentUser}
+              adminConfig={adminConfig}
+              visibleProjects={visibleProjects}
+              installedLibs={installedLibs}
+              canvasComponents={canvasComponents}
+              wires={wires}
+              onOpenAdminPanel={() => setAdminOpen(true)}
+              onOpenLibraries={() => setLibModalOpen(true)}
+              onSwitchMode={setMainMode}
+              onSelectProject={handleLoadReadyProject}
+              onToggleFeature={(key) => {
+                const next = {
+                  ...adminConfig,
+                  features: { ...adminConfig.features, [key]: !adminConfig.features[key] },
+                };
+                setAdminConfig(next);
+                if (isFirebaseConfigured()) saveAdminConfigToCloud(next);
+              }}
+            />
+          ) : (
+            <UserDashboard
+              user={currentUser}
+              board={board}
+              visibleProjects={visibleProjects}
+              installedLibs={installedLibs}
+              canvasComponents={canvasComponents}
+              wires={wires}
+              onSwitchMode={setMainMode}
+              onSelectProject={handleLoadReadyProject}
+              onOpenLibraries={() => setLibModalOpen(true)}
+            />
+          )}
+        </main>
+      )}
+
+      {/* ── WORKBENCH MODE (Tinkercad-style, Mobile Responsive) ── */}
       {mainMode === 'workbench' && adminConfig.features.showWorkbench && (
-        <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 pb-3 md:px-4 md:pb-4 flex gap-0 overflow-hidden" style={{ height: 'calc(100vh - 120px)' }}>
+        <main className="flex-1 max-w-[1600px] w-full mx-auto px-2.5 pb-3 md:px-4 md:pb-4 flex flex-col md:flex-row gap-2 md:gap-0 md:overflow-hidden md:h-[calc(100vh-120px)]">
           {/* Canvas area */}
-          <div className="flex-1 flex flex-col gap-2 overflow-hidden pr-2">
+          <div className="flex-1 flex flex-col gap-2 overflow-hidden md:pr-2">
             {/* Mini toolbar with Ready Projects */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
               {adminConfig.features.showReadyProjects && (

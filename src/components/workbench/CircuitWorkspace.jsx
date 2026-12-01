@@ -904,7 +904,7 @@ export default function CircuitWorkspace({
 
   return (
     <div
-      className="relative flex-1 bg-slate-950 rounded-xl border border-slate-700/70 overflow-hidden"
+      className="relative flex-1 min-h-[360px] md:min-h-0 bg-slate-950 rounded-xl border border-slate-700/70 overflow-hidden"
       onDragOver={handleDragOver}
       onDrop={handleDropOnCanvas}
     >
@@ -1078,6 +1078,8 @@ export default function CircuitWorkspace({
         height="100%"
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onPointerMove={handleMouseMove}
+        onPointerUp={handleMouseUp}
         onClick={(e) => {
           if (wireStart) {
             const pt = getSVGPoint(e);
