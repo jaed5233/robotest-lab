@@ -868,12 +868,12 @@ export default function App() {
         </main>
       )}
 
-      {/* ── WORKBENCH MODE (Tinkercad-style, Mobile Responsive) ── */}
+      {/* ── WORKBENCH MODE (Full-Width Canvas + Components Dropdown) ── */}
       {mainMode === 'workbench' && adminConfig.features.showWorkbench && (
-        <main className="flex-1 max-w-[1600px] w-full mx-auto px-2.5 pb-3 md:px-4 md:pb-4 flex flex-col md:flex-row gap-2 md:gap-0 md:overflow-hidden md:h-[calc(100vh-120px)]">
+        <main className="flex-1 max-w-[1600px] w-full mx-auto px-2.5 pb-3 md:px-4 md:pb-4 flex flex-col gap-2 md:h-[calc(100vh-120px)]">
           {/* Canvas area */}
-          <div className="flex-1 flex flex-col gap-2 overflow-hidden md:pr-2">
-            {/* Mini toolbar with Ready Projects */}
+          <div className="flex-1 flex flex-col gap-2 min-h-0">
+            {/* Mini toolbar with Ready Projects + Components Dropdown */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
               {adminConfig.features.showReadyProjects && (
                 <div className="flex items-center gap-1.5 bg-slate-900 border border-purple-700/60 rounded-lg pl-2.5 pr-1 py-1 text-xs">
@@ -910,16 +910,23 @@ export default function App() {
                   </span>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasComponents([]);
-                  setWires([]);
-                }}
-                className="ml-auto text-[11px] text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-600 px-2.5 py-1 rounded transition cursor-pointer"
-              >
-                Clear Canvas
-              </button>
+              <div className="ml-auto flex items-center gap-2">
+                <ComponentPalette
+                  onQuickAdd={handleQuickAdd}
+                  disabledTools={adminConfig.disabledTools}
+                  customTools={adminConfig.customTools || []}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCanvasComponents([]);
+                    setWires([]);
+                  }}
+                  className="text-[11px] text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-600 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                >
+                  Clear Canvas
+                </button>
+              </div>
             </div>
             <CircuitWorkspace
               board={board}
@@ -940,13 +947,6 @@ export default function App() {
               onButtonRelease={(pin) => simRef.current?.setButtonPressed(pin, false)}
             />
           </div>
-
-          {/* Right Component Palette */}
-          <ComponentPalette
-            onQuickAdd={handleQuickAdd}
-            disabledTools={adminConfig.disabledTools}
-            customTools={adminConfig.customTools || []}
-          />
         </main>
       )}
 

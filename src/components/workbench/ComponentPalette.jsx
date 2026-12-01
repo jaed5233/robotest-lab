@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { Search, Plus, ChevronDown, X, Package } from 'lucide-react';
 import { EXTRA_COMPONENTS } from '../../engine/extraComponents';
 
 const CORE_COMPONENTS = [
@@ -519,6 +519,7 @@ const MINIMUM_TYPES = new Set([
 const CATEGORIES = ['All', 'Minimum', 'Digital IC', 'Analog IC', 'Sensors', 'Output', 'Input', 'Basic', 'Power'];
 
 export default function ComponentPalette({ onQuickAdd, disabledTools = [], customTools = [] }) {
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
 
@@ -548,92 +549,109 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [], custo
   };
 
   return (
-    <aside className="w-full md:w-[235px] md:min-w-[215px] max-h-[270px] md:max-h-none bg-slate-900 border-t md:border-t-0 md:border-l border-slate-700/70 flex flex-col overflow-hidden rounded-b-xl md:rounded-b-none md:rounded-r-xl shrink-0">
-      {/* Panel Header */}
-      <div className="px-3 py-2.5 border-b border-slate-700/70 bg-slate-950/70">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-            Tools &amp; Parts
-          </h3>
-          <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-700/50 px-1.5 py-0.5 rounded">
-            {allTools.length} Tools
-          </span>
-        </div>
+    <div className="relative z-30">
+      {/* Compact Dropdown Trigger + Quick Search Trigger */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer shadow ${
+          open
+            ? 'bg-amber-400 text-slate-950 border-amber-300'
+            : 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-purple-600/60'
+        }`}
+      >
+        <Package className="w-3.5 h-3.5" />
+        <span>Components ({allTools.length})</span>
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
 
-        {/* Search */}
-        <div className="relative mt-2">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 23 tools..."
-            className="w-full bg-slate-900 border border-slate-700 rounded-md pl-7 pr-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
-          />
-        </div>
-
-        {/* Category Filter Pills */}
-        <div className="flex flex-wrap gap-1 mt-2">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`text-[9.5px] px-1.5 py-0.5 rounded border transition cursor-pointer ${
-                category === cat
-                  ? 'bg-amber-400 text-slate-950 border-amber-300 font-bold'
-                  : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-white'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Component Grid */}
-      <div className="flex-1 p-2 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 gap-1.5 overflow-y-auto content-start">
-        {filtered.map((comp) => (
-          <div
-            key={comp.type}
-            draggable
-            onDragStart={(e) => handleDragStart(e, comp)}
-            onDoubleClick={() => onQuickAdd && onQuickAdd(comp)}
-            className="group relative bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 hover:border-amber-400/70 rounded-lg p-1.5 flex flex-col items-center justify-between gap-1 cursor-grab active:cursor-grabbing transition-all select-none"
-            title={`${comp.label} — Drag করে ওয়ার্কশপে নিন (অথবা + চাপুন)`}
-          >
-            {onQuickAdd && (
+      {/* Dropdown Menu Panel */}
+      {open && (
+        <div className="absolute right-0 mt-2 w-[310px] sm:w-[360px] max-h-[70vh] bg-slate-900/98 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl flex flex-col overflow-hidden">
+          {/* Header: Search + Category Dropdown */}
+          <div className="p-2.5 border-b border-slate-800 bg-slate-950/80 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                কম্পোনেন্ট মেনু ({filtered.length}/{allTools.length})
+              </span>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickAdd(comp);
-                }}
-                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 absolute top-1 right-1 w-4 h-4 rounded bg-amber-400 text-slate-950 flex items-center justify-center transition cursor-pointer"
-                title="ওয়ার্কশপে যোগ করুন"
+                onClick={() => setOpen(false)}
+                className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                title="বন্ধ করুন"
               >
-                <Plus className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
-            )}
-            <div className="h-7 flex items-center justify-center transition-transform group-hover:scale-105">
-              <ComponentPreviewSVG type={comp.type} color={comp.color} />
             </div>
-            <div className="text-center">
-              <div className="text-[10px] font-semibold text-slate-200 group-hover:text-white leading-tight">
-                {comp.label}
+
+            <div className="flex gap-1.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="খুঁজুন (LED, 555, 74HC08, OLED)..."
+                  autoFocus
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                />
               </div>
-              <div className="text-[8.5px] text-slate-400 leading-tight mt-0.5 truncate max-w-[88px]">
-                {comp.sublabel}
-              </div>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-amber-300 font-semibold focus:outline-none focus:border-amber-400 cursor-pointer"
+                aria-label="ক্যাটাগরি"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat} className="bg-slate-900 text-white">
+                    {cat}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        ))}
-      </div>
 
-      {/* Footer Tip */}
-      <div className="px-2.5 py-1.5 border-t border-slate-700/70 bg-slate-950/50 text-[9.5px] text-slate-400 leading-snug">
-        💡 যেকোনো পিন বা ব্রেডবোর্ড হোল-এ ক্লিক করে তার (Wire) যুক্ত করুন।
-      </div>
-    </aside>
+          {/* Scrollable Component Grid inside Dropdown */}
+          <div className="flex-1 p-2 grid grid-cols-3 gap-1.5 overflow-y-auto content-start">
+            {filtered.length === 0 ? (
+              <div className="col-span-3 text-center py-6 text-xs text-slate-500">
+                কোনো কম্পোনেন্ট পাওয়া যায়নি
+              </div>
+            ) : (
+              filtered.map((comp) => (
+                <div
+                  key={comp.type}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, comp)}
+                  onClick={() => onQuickAdd && onQuickAdd(comp)}
+                  className="group relative bg-slate-800/75 hover:bg-slate-700/90 border border-slate-700 hover:border-amber-400/70 rounded-lg p-1.5 flex flex-col items-center justify-between gap-1 cursor-grab active:cursor-grabbing transition-all select-none"
+                  title={`${comp.label} — ক্লিক বা Drag করে ওয়ার্কশপে নিন`}
+                >
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded bg-amber-400/90 text-slate-950 flex items-center justify-center opacity-80 group-hover:opacity-100">
+                    <Plus className="w-3 h-3" />
+                  </span>
+                  <div className="h-7 flex items-center justify-center">
+                    <ComponentPreviewSVG type={comp.type} color={comp.color} />
+                  </div>
+                  <div className="text-center w-full">
+                    <div className="text-[10px] font-semibold text-slate-200 group-hover:text-white leading-tight truncate">
+                      {comp.label}
+                    </div>
+                    <div className="text-[8.5px] text-slate-400 leading-tight truncate">
+                      {comp.sublabel}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Footer Tip */}
+          <div className="px-2.5 py-1.5 border-t border-slate-800 bg-slate-950/60 text-[10px] text-slate-400">
+            💡 যেকোনো পার্টসে <strong>ক্লিক</strong> অথবা <strong>Drag &amp; Drop</strong> করে ওয়ার্কশপে নিন।
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

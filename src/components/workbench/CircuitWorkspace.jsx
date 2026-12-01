@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCw, Trash2, Zap, Tag, Maximize2, CornerDownRight } from 'lucide-react';
+import { RotateCw, Trash2, Zap, Tag, Maximize2, CornerDownRight, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { BOARD_SPECS } from '../../engine/boards';
 import { getBreadboardGroupHoles } from '../../engine/netlist';
 import { PALETTE_COMPONENTS } from './ComponentPalette';
@@ -55,21 +55,21 @@ const BB = {
 const WIRE_PALETTE = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#f97316'];
 
 // ── COORDINATE HELPERS ────────────────────────────────────────────────────────
-function getArduinoPinCoords(board, customBoardSpec = null) {
+function getArduinoPinCoords(board, customBoardSpec = null, ardPos = ARD_POS) {
   const spec = customBoardSpec || BOARD_SPECS[board] || BOARD_SPECS.uno;
   const map = {};
   const topCount = spec.topPins.length;
   const botCount = spec.bottomPins.length;
 
   spec.topPins.forEach((p, idx) => {
-    const x = ARD_POS.x + 28 + idx * ((ARD_POS.w - 56) / Math.max(1, topCount - 1));
-    const y = ARD_POS.y + 16;
+    const x = ardPos.x + 28 + idx * ((ardPos.w - 56) / Math.max(1, topCount - 1));
+    const y = ardPos.y + 16;
     map[`ARD_PIN_${p.label}`] = { x, y, label: p.label, num: p.num, kind: 'digital' };
   });
 
   spec.bottomPins.forEach((p, idx) => {
-    const x = ARD_POS.x + 28 + idx * ((ARD_POS.w - 56) / Math.max(1, botCount - 1));
-    const y = ARD_POS.y + ARD_POS.h - 16;
+    const x = ardPos.x + 28 + idx * ((ardPos.w - 56) / Math.max(1, botCount - 1));
+    const y = ardPos.y + ardPos.h - 16;
     const nodeId = p.power ? `ARD_${p.power}` : `ARD_PIN_${p.label}`;
     map[nodeId] = { x, y, label: p.label, num: p.num, power: p.power, kind: p.power ? 'power' : 'analog' };
   });
@@ -77,33 +77,33 @@ function getArduinoPinCoords(board, customBoardSpec = null) {
   return map;
 }
 
-function getBreadboardHoleCoords() {
+function getBreadboardHoleCoords(bbPos = BB_POS) {
   const map = {};
   const { COLS, GAP, RAIL_H, RAIL_GAP, PAD } = BB;
   const topRows = ['a', 'b', 'c', 'd', 'e'];
   const botRows = ['f', 'g', 'h', 'i', 'j'];
 
   for (let ci = 0; ci < COLS; ci++) {
-    const cx = BB_POS.x + PAD + ci * GAP + GAP / 2;
+    const cx = bbPos.x + PAD + ci * GAP + GAP / 2;
 
     // Top power rails
-    map[`railP_top-${ci}`] = { x: cx, y: BB_POS.y + PAD + RAIL_H / 2 };
-    map[`railN_top-${ci}`] = { x: cx, y: BB_POS.y + PAD + RAIL_H + RAIL_GAP / 2 + 2 };
+    map[`railP_top-${ci}`] = { x: cx, y: bbPos.y + PAD + RAIL_H / 2 };
+    map[`railN_top-${ci}`] = { x: cx, y: bbPos.y + PAD + RAIL_H + RAIL_GAP / 2 + 2 };
 
     // Top terminal strip (a-e)
     topRows.forEach((row, ri) => {
-      const cy = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2;
+      const cy = bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2;
       map[`top-${ci}-${row}`] = { x: cx, y: cy };
     });
 
     // Bottom terminal strip (f-j)
     botRows.forEach((row, ri) => {
-      const cy = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2;
+      const cy = bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2;
       map[`bot-${ci}-${row}`] = { x: cx, y: cy };
     });
 
     // Bottom power rails
-    const botRailBase = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + (topRows.length + botRows.length) * GAP + 12 + 8;
+    const botRailBase = bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + (topRows.length + botRows.length) * GAP + 12 + 8;
     map[`railP_bot-${ci}`] = { x: cx, y: botRailBase };
     map[`railN_bot-${ci}`] = { x: cx, y: botRailBase + RAIL_GAP };
   }
@@ -605,7 +605,7 @@ function CanvasComponent({
 }
 
 // ── REALISTIC TINKERCAD BREADBOARD ───────────────────────────────────────────
-function Breadboard({ holeCoords, hoveredHole, onHoverHole, onHoleClick, activeConnections }) {
+function Breadboard({ bbPos = BB_POS, holeCoords, hoveredHole, onHoverHole, onHoleClick, activeConnections, onStartDrag }) {
   const { COLS, HOLE_R, GAP, RAIL_H, RAIL_GAP, PAD } = BB;
   const topRows = ['a', 'b', 'c', 'd', 'e'];
   const botRows = ['f', 'g', 'h', 'i', 'j'];
@@ -654,55 +654,62 @@ function Breadboard({ holeCoords, hoveredHole, onHoverHole, onHoleClick, activeC
 
   return (
     <g>
-      {/* Breadboard body */}
+      {/* Breadboard body (draggable) */}
       <rect
-        x={BB_POS.x}
-        y={BB_POS.y}
+        x={bbPos.x}
+        y={bbPos.y}
         width={bbWidth}
         height={bbHeight}
         rx="8"
         fill="#f1f5f9"
         stroke="#94a3b8"
         strokeWidth="2"
+        style={{ cursor: 'grab' }}
+        onMouseDown={onStartDrag}
+        onPointerDown={onStartDrag}
       />
       {/* Top & bottom power rail stripes */}
       <line
-        x1={BB_POS.x + PAD}
-        y1={BB_POS.y + PAD + 2}
-        x2={BB_POS.x + bbWidth - PAD}
-        y2={BB_POS.y + PAD + 2}
+        x1={bbPos.x + PAD}
+        y1={bbPos.y + PAD + 2}
+        x2={bbPos.x + bbWidth - PAD}
+        y2={bbPos.y + PAD + 2}
         stroke="#ef4444"
         strokeWidth="1.5"
+        pointerEvents="none"
       />
       <line
-        x1={BB_POS.x + PAD}
-        y1={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 6}
-        x2={BB_POS.x + bbWidth - PAD}
-        y2={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 6}
+        x1={bbPos.x + PAD}
+        y1={bbPos.y + PAD + RAIL_H + RAIL_GAP + 6}
+        x2={bbPos.x + bbWidth - PAD}
+        y2={bbPos.y + PAD + RAIL_H + RAIL_GAP + 6}
         stroke="#3b82f6"
         strokeWidth="1.5"
+        pointerEvents="none"
       />
 
       {/* Center IC ravine */}
       <rect
-        x={BB_POS.x + PAD}
-        y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 2}
+        x={bbPos.x + PAD}
+        y={bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 2}
         width={COLS * GAP}
         height="8"
         rx="2"
         fill="#cbd5e1"
+        pointerEvents="none"
       />
 
       {/* Row labels */}
       {topRows.map((row, ri) => (
         <text
           key={row}
-          x={BB_POS.x + 7}
-          y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2 + 3}
+          x={bbPos.x + 7}
+          y={bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2 + 3}
           fill="#475569"
           fontSize="8"
           fontFamily="monospace"
           fontWeight="bold"
+          pointerEvents="none"
         >
           {row}
         </text>
@@ -710,12 +717,13 @@ function Breadboard({ holeCoords, hoveredHole, onHoverHole, onHoleClick, activeC
       {botRows.map((row, ri) => (
         <text
           key={row}
-          x={BB_POS.x + 7}
-          y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2 + 3}
+          x={bbPos.x + 7}
+          y={bbPos.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2 + 3}
           fill="#475569"
           fontSize="8"
           fontFamily="monospace"
           fontWeight="bold"
+          pointerEvents="none"
         >
           {row}
         </text>
@@ -767,8 +775,16 @@ export default function CircuitWorkspace({
   const [showPinLabels, setShowPinLabels] = useState(true);
   const [zoomedDisplayId, setZoomedDisplayId] = useState(null);
 
-  const ardPinCoords = useMemo(() => getArduinoPinCoords(board, customBoardSpec), [board, customBoardSpec]);
-  const bbHoleCoords = useMemo(() => getBreadboardHoleCoords(), []);
+  // ── Draggable Mainboard, Draggable Breadboard & Full Workspace Zoom/Pan ──
+  const [ardPos, setArdPos] = useState(ARD_POS);
+  const [bbPos, setBbPos] = useState(BB_POS);
+  const [draggingBoard, setDraggingBoard] = useState(null); // { target: 'ard' | 'bb', offX, offY }
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(null); // { startClientX, startClientY, startPanX, startPanY }
+
+  const ardPinCoords = useMemo(() => getArduinoPinCoords(board, customBoardSpec, ardPos), [board, customBoardSpec, ardPos]);
+  const bbHoleCoords = useMemo(() => getBreadboardHoleCoords(bbPos), [bbPos]);
 
   // Build dynamic map of all nodeId -> { x, y }
   const allNodeCoords = useMemo(() => {
@@ -794,12 +810,30 @@ export default function CircuitWorkspace({
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
     const rect = svg.getBoundingClientRect();
-    const scaleX = svg.viewBox.baseVal.width / rect.width;
-    const scaleY = svg.viewBox.baseVal.height / rect.height;
+    const vb = svg.viewBox.baseVal;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: vb.x + (e.clientX - rect.left) * (vb.width / rect.width),
+      y: vb.y + (e.clientY - rect.top) * (vb.height / rect.height),
     };
+  };
+
+  const handleZoomChange = (delta) => {
+    setZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + delta).toFixed(2)))));
+  };
+
+  const handleResetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setArdPos(ARD_POS);
+    setBbPos(BB_POS);
+  };
+
+  const handleStartDragBoard = (target) => (e) => {
+    if (wireStart) return;
+    e.stopPropagation();
+    const pt = getSVGPoint(e);
+    const base = target === 'ard' ? ardPos : bbPos;
+    setDraggingBoard({ target, offX: pt.x - base.x, offY: pt.y - base.y });
   };
 
   const handleMouseDown = (e, comp) => {
@@ -813,7 +847,22 @@ export default function CircuitWorkspace({
 
   const handleMouseMove = useCallback(
     (e) => {
+      if (panning && svgRef.current) {
+        const rect = svgRef.current.getBoundingClientRect();
+        const vb = svgRef.current.viewBox.baseVal;
+        const dx = (e.clientX - panning.startClientX) * (vb.width / rect.width);
+        const dy = (e.clientY - panning.startClientY) * (vb.height / rect.height);
+        setPan({ x: Math.round(panning.startPanX - dx), y: Math.round(panning.startPanY - dy) });
+        return;
+      }
       const pt = getSVGPoint(e);
+      if (draggingBoard) {
+        const nx = Math.round(pt.x - draggingBoard.offX);
+        const ny = Math.round(pt.y - draggingBoard.offY);
+        if (draggingBoard.target === 'ard') setArdPos((p) => ({ ...p, x: nx, y: ny }));
+        else setBbPos({ x: nx, y: ny });
+        return;
+      }
       if (dragging) {
         onMove(dragging.id, Math.round(pt.x - dragging.offX), Math.round(pt.y - dragging.offY));
       }
@@ -831,12 +880,14 @@ export default function CircuitWorkspace({
         setHoverPt(pt);
       }
     },
-    [dragging, draggingBend, wireStart, wires, onMove, onWiresChange]
+    [panning, draggingBoard, dragging, draggingBend, wireStart, wires, onMove, onWiresChange]
   );
 
   const handleMouseUp = useCallback(() => {
     setDragging(null);
     setDraggingBend(null);
+    setDraggingBoard(null);
+    setPanning(null);
   }, []);
 
   const handleDragOver = (e) => {
@@ -1099,9 +1150,24 @@ export default function CircuitWorkspace({
 
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${VW} ${VH}`}
+        viewBox={`${pan.x} ${pan.y} ${VW / zoom} ${VH / zoom}`}
         width="100%"
         height="100%"
+        onWheel={(e) => {
+          e.preventDefault();
+          handleZoomChange(e.deltaY < 0 ? 0.12 : -0.12);
+        }}
+        onMouseDown={(e) => {
+          if (wireStart) return;
+          if (e.target === svgRef.current || e.target.getAttribute('data-bg') === 'true') {
+            setPanning({
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              startPanX: pan.x,
+              startPanY: pan.y,
+            });
+          }
+        }}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onPointerMove={handleMouseMove}
@@ -1115,12 +1181,12 @@ export default function CircuitWorkspace({
             }));
             return;
           }
-          if (!dragging && !draggingBend) {
+          if (!dragging && !draggingBend && !draggingBoard) {
             setSelectedId(null);
             setSelectedWireId(null);
           }
         }}
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: 'none', cursor: panning ? 'grabbing' : 'default' }}
       >
         {/* Background dot grid */}
         <defs>
@@ -1128,26 +1194,34 @@ export default function CircuitWorkspace({
             <circle cx="10" cy="10" r="0.9" fill="#1e293b" />
           </pattern>
         </defs>
-        <rect width={VW} height={VH} fill="url(#bb-grid)" />
+        <rect x={pan.x - 1000} y={pan.y - 1000} width={VW * 4} height={VH * 4} fill="url(#bb-grid)" data-bg="true" />
 
-        {/* Realistic Board View on Workbench */}
-        <RealBoardSVG
-          board={board}
-          customSpec={customBoardSpec}
-          pos={ARD_POS}
-          simState={simState}
-          pinCoords={ardPinCoords}
-          onPinClick={handleNodeClick}
-          wireStartNode={wireStart?.nodeId}
-        />
+        {/* Realistic Draggable Board View on Workbench */}
+        <g
+          onMouseDown={handleStartDragBoard('ard')}
+          onPointerDown={handleStartDragBoard('ard')}
+          style={{ cursor: wireStart ? 'crosshair' : 'grab' }}
+        >
+          <RealBoardSVG
+            board={board}
+            customSpec={customBoardSpec}
+            pos={ardPos}
+            simState={simState}
+            pinCoords={ardPinCoords}
+            onPinClick={handleNodeClick}
+            wireStartNode={wireStart?.nodeId}
+          />
+        </g>
 
-        {/* Breadboard */}
+        {/* Draggable Breadboard */}
         <Breadboard
+          bbPos={bbPos}
           holeCoords={bbHoleCoords}
           hoveredHole={hoveredHole}
           onHoverHole={setHoveredHole}
           onHoleClick={handleNodeClick}
           activeConnections={activeConnections}
+          onStartDrag={handleStartDragBoard('bb')}
         />
 
         {/* Placed Components */}
@@ -1236,6 +1310,46 @@ export default function CircuitWorkspace({
           />
         )}
       </svg>
+
+      {/* Bottom-Right Floating Workspace Zoom & Reset Bar */}
+      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700 rounded-xl p-1 shadow-xl backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={() => handleZoomChange(-0.2)}
+          className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-200 cursor-pointer transition"
+          title="Zoom Out"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+          }}
+          className="px-2 py-1 text-[11px] font-mono font-bold text-amber-300 hover:bg-slate-800 rounded-lg cursor-pointer"
+          title="Reset Zoom to 100%"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => handleZoomChange(0.2)}
+          className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-200 cursor-pointer transition"
+          title="Zoom In"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <div className="w-px h-4 bg-slate-700 mx-0.5" />
+        <button
+          type="button"
+          onClick={handleResetView}
+          className="p-1.5 rounded-lg hover:bg-slate-800 text-cyan-300 cursor-pointer transition"
+          title="বোর্ড, ব্রেডবোর্ড ও জুম রিসেট করুন"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* Enlarged Display Modal */}
       <DisplayZoomModal
