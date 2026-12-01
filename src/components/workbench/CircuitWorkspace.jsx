@@ -150,6 +150,7 @@ function CanvasComponent({
   status,
   wireMode,
   showPinLabels,
+  pluggedPins,
   onSelect,
   onMouseDown,
   onPinClick,
@@ -550,6 +551,7 @@ function CanvasComponent({
         const badgeW = Math.max(16, labelText.length * 5.2 + 6);
         const lx = pin.relX < -10 ? pin.x - badgeW / 2 - 7 : pin.relX > 10 ? pin.x + badgeW / 2 + 7 : pin.x;
         const ly = pin.relY < -8 ? pin.y - 11 : pin.relY > 8 ? pin.y + 13 : pin.y + 13;
+        const pluggedHole = pluggedPins?.[pin.nodeId];
 
         return (
           <g
@@ -560,16 +562,26 @@ function CanvasComponent({
             }}
             style={{ cursor: 'crosshair' }}
           >
+            {pluggedHole && (
+              <circle
+                cx={pin.x}
+                cy={pin.y}
+                r="8"
+                fill="rgba(34,197,94,0.22)"
+                stroke="#22c55e"
+                strokeWidth="1.5"
+              />
+            )}
             <circle
               cx={pin.x}
               cy={pin.y}
               r="5.5"
-              fill="#0f172a"
-              stroke="#fbbf24"
+              fill={pluggedHole ? '#14532d' : '#0f172a'}
+              stroke={pluggedHole ? '#4ade80' : '#fbbf24'}
               strokeWidth="1.5"
               opacity="0.95"
             />
-            <circle cx={pin.x} cy={pin.y} r="2.2" fill="#fbbf24" />
+            <circle cx={pin.x} cy={pin.y} r="2.2" fill={pluggedHole ? '#4ade80' : '#fbbf24'} />
             {(showPinLabels || selected) && (
               <g pointerEvents="none">
                 <rect
@@ -580,14 +592,14 @@ function CanvasComponent({
                   rx="3"
                   fill="#0f172a"
                   fillOpacity="0.92"
-                  stroke="#475569"
+                  stroke={pluggedHole ? '#22c55e' : '#475569'}
                   strokeWidth="0.8"
                 />
                 <text
                   x={lx}
                   y={ly + 2}
                   textAnchor="middle"
-                  fill="#fde68a"
+                  fill={pluggedHole ? '#86efac' : '#fde68a'}
                   fontSize="6.8"
                   fontFamily="monospace"
                   fontWeight="bold"
@@ -596,7 +608,9 @@ function CanvasComponent({
                 </text>
               </g>
             )}
-            <title>{`${comp.label}: ${pin.label} (${labelText})`}</title>
+            <title>
+              {`${comp.label}: ${pin.label} (${labelText})${pluggedHole ? ` — Breadboard-এ সংযুক্ত (${pluggedHole})` : ''}`}
+            </title>
           </g>
         );
       })}
@@ -760,6 +774,7 @@ export default function CircuitWorkspace({
   simState,
   serialLogs,
   componentStatus,
+  onBreadboardLinksChange,
   onButtonPress,
   onButtonRelease,
 }) {
@@ -786,6 +801,63 @@ export default function CircuitWorkspace({
   const ardPinCoords = useMemo(() => getArduinoPinCoords(board, customBoardSpec, ardPos), [board, customBoardSpec, ardPos]);
   const bbHoleCoords = useMemo(() => getBreadboardHoleCoords(bbPos), [bbPos]);
 
+  // Snap component's first pin magnetically to nearest breadboard hole (within 15px)
+  const snapToBreadboard = useCallback(
+    (comp, rawX, rawY) => {
+      const testPins = getComponentPins({ ...comp, x: rawX, y: rawY });
+      if (!testPins.length) return { x: Math.round(rawX), y: Math.round(rawY) };
+      const firstPin = testPins[0];
+      let bestHole = null;
+      let bestDist = 15;
+      for (const holePt of Object.values(bbHoleCoords)) {
+        const dist = Math.hypot(firstPin.x - holePt.x, firstPin.y - holePt.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestHole = holePt;
+        }
+      }
+      if (bestHole) {
+        return {
+          x: Math.round(rawX + (bestHole.x - firstPin.x)),
+          y: Math.round(rawY + (bestHole.y - firstPin.y)),
+        };
+      }
+      return { x: Math.round(rawX), y: Math.round(rawY) };
+    },
+    [bbHoleCoords]
+  );
+
+  // Detect all component pins currently plugged directly into breadboard holes (within 9px)
+  const { pluggedPins, breadboardLinks } = useMemo(() => {
+    const map = {};
+    const links = [];
+    const holeEntries = Object.entries(bbHoleCoords);
+    for (const comp of placedComponents) {
+      for (const pin of getComponentPins(comp)) {
+        let bestId = null;
+        let bestDist = 9;
+        for (const [holeId, hPt] of holeEntries) {
+          const d = Math.hypot(pin.x - hPt.x, pin.y - hPt.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestId = holeId;
+          }
+        }
+        if (bestId) {
+          map[pin.nodeId] = bestId;
+          links.push({ pinNodeId: pin.nodeId, holeId: bestId });
+        }
+      }
+    }
+    return { pluggedPins: map, breadboardLinks: links };
+  }, [placedComponents, bbHoleCoords]);
+
+  useEffect(() => {
+    if (onBreadboardLinksChange) {
+      onBreadboardLinksChange(breadboardLinks);
+    }
+  }, [breadboardLinks, onBreadboardLinksChange]);
+
   // Build dynamic map of all nodeId -> { x, y }
   const allNodeCoords = useMemo(() => {
     const map = { ...ardPinCoords, ...bbHoleCoords };
@@ -803,8 +875,11 @@ export default function CircuitWorkspace({
       set.add(w.fromNode);
       set.add(w.toNode);
     });
+    breadboardLinks.forEach((l) => {
+      set.add(l.holeId);
+    });
     return set;
-  }, [wires]);
+  }, [wires, breadboardLinks]);
 
   const getSVGPoint = (e) => {
     const svg = svgRef.current;
@@ -864,7 +939,11 @@ export default function CircuitWorkspace({
         return;
       }
       if (dragging) {
-        onMove(dragging.id, Math.round(pt.x - dragging.offX), Math.round(pt.y - dragging.offY));
+        const compObj = placedComponents.find((c) => c.id === dragging.id);
+        const snapped = compObj
+          ? snapToBreadboard(compObj, pt.x - dragging.offX, pt.y - dragging.offY)
+          : { x: Math.round(pt.x - dragging.offX), y: Math.round(pt.y - dragging.offY) };
+        onMove(dragging.id, snapped.x, snapped.y);
       }
       if (draggingBend) {
         onWiresChange(
@@ -901,7 +980,8 @@ export default function CircuitWorkspace({
     if (!raw) return;
     const comp = JSON.parse(raw);
     const pt = getSVGPoint(e);
-    onDrop(comp, Math.round(pt.x - 30), Math.round(pt.y - 20));
+    const snapped = snapToBreadboard(comp, pt.x - 30, pt.y - 20);
+    onDrop(comp, snapped.x, snapped.y);
   };
 
   const handleNodeClick = (nodeId, x, y) => {
@@ -1234,6 +1314,7 @@ export default function CircuitWorkspace({
             status={componentStatus?.[comp.id]}
             wireMode={Boolean(wireStart)}
             showPinLabels={showPinLabels}
+            pluggedPins={pluggedPins}
             onSelect={setSelectedId}
             onMouseDown={handleMouseDown}
             onPinClick={handleNodeClick}

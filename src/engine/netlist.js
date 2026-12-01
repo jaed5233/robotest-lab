@@ -53,7 +53,7 @@ export function getBreadboardGroupHoles(holeId) {
  * and series passives (Resistors, Diodes) to determine which Arduino pins,
  * 5V, 3.3V, and GND each workbench component is connected to.
  */
-export function solveWorkbenchCircuit(canvasComponents, wires, board = 'uno') {
+export function solveWorkbenchCircuit(canvasComponents, wires, board = 'uno', pinToHoleLinks = []) {
   // Build adjacency graph of electrical buses
   const adj = new Map();
   const addEdge = (u, v, meta = {}) => {
@@ -69,6 +69,11 @@ export function solveWorkbenchCircuit(canvasComponents, wires, board = 'uno') {
   // Add user wires
   for (const w of wires) {
     addEdge(w.fromNode, w.toNode, { kind: 'wire' });
+  }
+
+  // Add direct breadboard-plugged component pins (components placed right on the breadboard!)
+  for (const link of pinToHoleLinks) {
+    addEdge(link.pinNodeId, link.holeId, { kind: 'breadboard' });
   }
 
   // Add passive series bridges (Resistor, Diode)

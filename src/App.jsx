@@ -52,6 +52,7 @@ export default function App() {
   const [guestSeconds, setGuestSeconds] = useState(() => Number(sessionStorage.getItem('rtl_guest_sec') || 0));
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [liteMode, setLiteMode] = useState(false);
+  const [breadboardLinks, setBreadboardLinks] = useState([]);
   const [currentUser, setCurrentUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('rtl_user')) || null; }
     catch { return null; }
@@ -351,8 +352,8 @@ export default function App() {
   };
 
   const workbenchNetlist = useMemo(
-    () => solveWorkbenchCircuit(canvasComponents, wires, board),
-    [canvasComponents, wires, board]
+    () => solveWorkbenchCircuit(canvasComponents, wires, board, breadboardLinks),
+    [canvasComponents, wires, board, breadboardLinks]
   );
 
   const activeComponents =
@@ -943,6 +944,7 @@ export default function App() {
               simState={simState}
               serialLogs={serialLogs}
               componentStatus={workbenchNetlist.componentStatus}
+              onBreadboardLinksChange={setBreadboardLinks}
               onButtonPress={(pin) => simRef.current?.setButtonPressed(pin, true)}
               onButtonRelease={(pin) => simRef.current?.setButtonPressed(pin, false)}
             />
