@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -17,6 +17,7 @@ import CircuitWorkspace from './components/workbench/CircuitWorkspace';
 import { solveWorkbenchCircuit } from './engine/netlist';
 import { READY_PROJECTS } from './engine/readyProjects';
 import LibraryManagerModal from './components/LibraryManagerModal';
+import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelModal';
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 
 export default function App() {
@@ -31,6 +32,22 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('checks');
   const [mainMode, setMainMode] = useState('workbench'); // 'workbench' | 'code'
   const [libModalOpen, setLibModalOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminConfig, setAdminConfig] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('rtl_admin_config'));
+      return saved
+        ? {
+            ...DEFAULT_ADMIN_CONFIG,
+            ...saved,
+            features: { ...DEFAULT_ADMIN_CONFIG.features, ...(saved.features || {}) },
+            enabledBoards: { ...DEFAULT_ADMIN_CONFIG.enabledBoards, ...(saved.enabledBoards || {}) },
+          }
+        : DEFAULT_ADMIN_CONFIG;
+    } catch {
+      return DEFAULT_ADMIN_CONFIG;
+    }
+  });
   const [autoInstallLibs, setAutoInstallLibs] = useState(() => localStorage.getItem('rtl_auto_libs') !== 'false');
   const [installedLibs, setInstalledLibs] = useState(() => {
     try {
@@ -100,16 +117,18 @@ export default function App() {
   const [selectedReadyId, setSelectedReadyId] = useState(READY_PROJECTS[0].id);
 
   const handleLoadReadyProject = (projId = selectedReadyId) => {
-    const proj = READY_PROJECTS.find((p) => p.id === projId);
+    const proj = visibleProjects.find((p) => p.id === projId) || READY_PROJECTS.find((p) => p.id === projId);
     if (!proj) return;
     const nextBoard = proj.board || 'uno';
     simRef.current?.stop();
     setSelectedReadyId(projId);
     setBoard(nextBoard);
     setCode(proj.code);
-    const { components, wires: projWires } = proj.buildCircuit(() => canvasIdRef.current++);
-    setCanvasComponents(components);
-    setWires(projWires);
+    if (proj.buildCircuit) {
+      const { components, wires: projWires } = proj.buildCircuit(() => canvasIdRef.current++);
+      setCanvasComponents(components);
+      setWires(projWires);
+    }
     setPlacedComponents(buildAutoCircuitFromCode(proj.code, nextBoard));
     setSerialLogs('');
     const boardName = BOARD_SPECS[nextBoard]?.name || nextBoard;
@@ -158,6 +177,12 @@ export default function App() {
   useEffect(() => { localStorage.setItem('rtl_wb_wires', JSON.stringify(wires)); }, [wires]);
   useEffect(() => { localStorage.setItem('rtl_installed_libs', JSON.stringify(installedLibs)); }, [installedLibs]);
   useEffect(() => { localStorage.setItem('rtl_auto_libs', String(autoInstallLibs)); }, [autoInstallLibs]);
+  useEffect(() => { localStorage.setItem('rtl_admin_config', JSON.stringify(adminConfig)); }, [adminConfig]);
+
+  const visibleProjects = useMemo(() => {
+    const base = READY_PROJECTS.filter((p) => !(adminConfig.disabledProjects || []).includes(p.id));
+    return [...base, ...(adminConfig.customProjects || [])];
+  }, [adminConfig.disabledProjects, adminConfig.customProjects]);
 
   // Auto-resolve & install libraries from #include <...> as user codes
   useEffect(() => {
@@ -366,8 +391,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      {/* Studio Top Bar */}
-      <header className="bg-gradient-to-r from-purple-950 via-purple-900 to-slate-900 border-b border-purple-700/50 px-4 py-2.5 shadow-lg">
+      {/* Sticky Studio Top Bar */}
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-purple-950/95 via-purple-900/95 to-slate-900/95 backdrop-blur-md border-b border-purple-700/50 px-4 py-2.5 shadow-lg">
         <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center shadow-md shadow-amber-400/20">
@@ -375,10 +400,10 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base md:text-lg font-bold tracking-tight text-white leading-tight">
-                RoboTest Lab
+                {adminConfig.siteTitle}
               </h1>
               <p className="text-[11px] text-purple-200">
-                Arduino টেস্ট করুন, হার্ডওয়্যার নষ্ট করার আগেই
+                {adminConfig.siteSubtitle}
               </p>
             </div>
           </div>
@@ -393,57 +418,63 @@ export default function App() {
                 className="bg-transparent text-white focus:outline-none cursor-pointer"
                 aria-label="বোর্ড নির্বাচন"
               >
-                <option value="uno" className="bg-slate-900">Arduino Uno (5V)</option>
-                <option value="nano" className="bg-slate-900">Arduino Nano (5V)</option>
-                <option value="mega" className="bg-slate-900">Arduino Mega (5V)</option>
-                <option value="esp32" className="bg-slate-900">ESP32 DevKit (3.3V)</option>
+                {adminConfig.enabledBoards.uno && <option value="uno" className="bg-slate-900">Arduino Uno (5V)</option>}
+                {adminConfig.enabledBoards.nano && <option value="nano" className="bg-slate-900">Arduino Nano (5V)</option>}
+                {adminConfig.enabledBoards.mega && <option value="mega" className="bg-slate-900">Arduino Mega (5V)</option>}
+                {adminConfig.enabledBoards.esp32 && <option value="esp32" className="bg-slate-900">ESP32 DevKit (3.3V)</option>}
               </select>
             </div>
 
-            {/* 30 Ready Projects Loader */}
-            <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700 rounded-lg pl-2.5 pr-1 py-1 text-xs">
-              <BookOpen className="w-3.5 h-3.5 text-purple-300" />
-              <select
-                value={selectedReadyId}
-                onChange={(e) => handleLoadReadyProject(e.target.value)}
-                className="bg-transparent text-white focus:outline-none cursor-pointer max-w-[240px]"
-                aria-label="প্রজেক্ট নির্বাচন"
-              >
-                {READY_PROJECTS.map((proj) => (
-                  <option key={proj.id} value={proj.id} className="bg-slate-900">
-                    {proj.title}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => handleLoadReadyProject(selectedReadyId)}
-                className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold px-2 py-0.5 rounded transition cursor-pointer"
-              >
-                লোড
-              </button>
-            </div>
+            {/* Ready Projects Loader */}
+            {adminConfig.features.showReadyProjects && (
+              <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700 rounded-lg pl-2.5 pr-1 py-1 text-xs">
+                <BookOpen className="w-3.5 h-3.5 text-purple-300" />
+                <select
+                  value={selectedReadyId}
+                  onChange={(e) => handleLoadReadyProject(e.target.value)}
+                  className="bg-transparent text-white focus:outline-none cursor-pointer max-w-[240px]"
+                  aria-label="প্রজেক্ট নির্বাচন"
+                >
+                  {visibleProjects.map((proj) => (
+                    <option key={proj.id} value={proj.id} className="bg-slate-900">
+                      {proj.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleLoadReadyProject(selectedReadyId)}
+                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold px-2 py-0.5 rounded transition cursor-pointer"
+                >
+                  লোড
+                </button>
+              </div>
+            )}
 
-            {/* Run / Stop / Check */}
+            {/* Run / Stop / Check / Libraries / Admin */}
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setLibModalOpen(true)}
-                className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
-                title="অনলাইন লাইব্রেরি যুক্ত করুন"
-              >
-                <BookMarked className="w-3.5 h-3.5" />
-                Libraries ({installedLibs.length})
-              </button>
+              {adminConfig.features.showLibraries && (
+                <button
+                  type="button"
+                  onClick={() => setLibModalOpen(true)}
+                  className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
+                  title="অনলাইন লাইব্রেরি যুক্ত করুন"
+                >
+                  <BookMarked className="w-3.5 h-3.5" />
+                  Libraries ({installedLibs.length})
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('report')}
-                className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
-              >
-                <CheckCheck className="w-3.5 h-3.5 text-amber-300" />
-                রিপোর্ট ({validation.score})
-              </button>
+              {adminConfig.features.showReports && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('report')}
+                  className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
+                >
+                  <CheckCheck className="w-3.5 h-3.5 text-amber-300" />
+                  রিপোর্ট ({validation.score})
+                </button>
+              )}
 
               <button
                 type="button"
@@ -465,22 +496,33 @@ export default function App() {
                 Stop
               </button>
 
-              {/* Save sketch .ino */}
+              {adminConfig.features.showDownloadIno && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([code], { type: 'text/plain' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = 'sketch.ino';
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                  }}
+                  title="sketch.ino হিসেবে সেভ করুন"
+                  className="inline-flex items-center gap-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  .ino
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => {
-                  const blob = new Blob([code], { type: 'text/plain' });
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(blob);
-                  a.download = 'sketch.ino';
-                  a.click();
-                  URL.revokeObjectURL(a.href);
-                }}
-                title="sketch.ino হিসেবে সেভ করুন"
-                className="inline-flex items-center gap-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer"
+                onClick={() => setAdminOpen(true)}
+                title="Admin Control Panel"
+                className="inline-flex items-center gap-1 bg-purple-800/80 hover:bg-purple-700 text-amber-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-purple-500/50 transition cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                .ino
+                <Shield className="w-3.5 h-3.5" />
+                Admin
               </button>
             </div>
           </div>
@@ -495,62 +537,68 @@ export default function App() {
 
       {/* Mode Tabs */}
       <div className="max-w-[1600px] w-full mx-auto px-4 pt-2 flex gap-1">
-        <button
-          type="button"
-          onClick={() => setMainMode('workbench')}
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'workbench'
-              ? 'border-amber-400 text-amber-300 bg-slate-900/80'
-              : 'border-transparent text-slate-400 hover:text-white'
-            }`}
-        >
-          <FlaskConical className="w-3.5 h-3.5" />
-          Circuit Workbench
-        </button>
-        <button
-          type="button"
-          onClick={() => setMainMode('code')}
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'code'
-              ? 'border-amber-400 text-amber-300 bg-slate-900/80'
-              : 'border-transparent text-slate-400 hover:text-white'
-            }`}
-        >
-          <Code2 className="w-3.5 h-3.5" />
-          Code & Simulate
-        </button>
+        {adminConfig.features.showWorkbench && (
+          <button
+            type="button"
+            onClick={() => setMainMode('workbench')}
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'workbench'
+                ? 'border-amber-400 text-amber-300 bg-slate-900/80'
+                : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            Circuit Workbench
+          </button>
+        )}
+        {adminConfig.features.showCodeMode && (
+          <button
+            type="button"
+            onClick={() => setMainMode('code')}
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-t-lg border-b-2 transition cursor-pointer ${mainMode === 'code'
+                ? 'border-amber-400 text-amber-300 bg-slate-900/80'
+                : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            Code & Simulate
+          </button>
+        )}
       </div>
 
       {/* ── WORKBENCH MODE (Tinkercad-style) ── */}
-      {mainMode === 'workbench' && (
+      {mainMode === 'workbench' && adminConfig.features.showWorkbench && (
         <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 pb-3 md:px-4 md:pb-4 flex gap-0 overflow-hidden" style={{ height: 'calc(100vh - 120px)' }}>
           {/* Canvas area */}
           <div className="flex-1 flex flex-col gap-2 overflow-hidden pr-2">
-            {/* Mini toolbar with 10 Ready Projects */}
+            {/* Mini toolbar with Ready Projects */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <div className="flex items-center gap-1.5 bg-slate-900 border border-purple-700/60 rounded-lg pl-2.5 pr-1 py-1 text-xs">
-                <span className="text-amber-300 font-semibold text-[11px]">⚡ {READY_PROJECTS.length} Ready Projects:</span>
-                <select
-                  value={selectedReadyId}
-                  onChange={(e) => handleLoadReadyProject(e.target.value)}
-                  className="bg-transparent text-white text-[11px] focus:outline-none cursor-pointer"
-                  aria-label="Ready Project নির্বাচন"
-                >
-                  {READY_PROJECTS.map((p) => (
-                    <option key={p.id} value={p.id} className="bg-slate-900">
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => handleLoadReadyProject(selectedReadyId)}
-                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-[11px] px-2 py-0.5 rounded transition cursor-pointer"
-                >
-                  Load
-                </button>
-              </div>
+              {adminConfig.features.showReadyProjects && (
+                <div className="flex items-center gap-1.5 bg-slate-900 border border-purple-700/60 rounded-lg pl-2.5 pr-1 py-1 text-xs">
+                  <span className="text-amber-300 font-semibold text-[11px]">⚡ {visibleProjects.length} Ready Projects:</span>
+                  <select
+                    value={selectedReadyId}
+                    onChange={(e) => handleLoadReadyProject(e.target.value)}
+                    className="bg-transparent text-white text-[11px] focus:outline-none cursor-pointer"
+                    aria-label="Ready Project নির্বাচন"
+                  >
+                    {visibleProjects.map((p) => (
+                      <option key={p.id} value={p.id} className="bg-slate-900">
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleLoadReadyProject(selectedReadyId)}
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-[11px] px-2 py-0.5 rounded transition cursor-pointer"
+                  >
+                    Load
+                  </button>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] text-slate-400">প্রয়োজনীয়:</span>
-                {(READY_PROJECTS.find((p) => p.id === selectedReadyId)?.requiredComponents || []).map((req) => (
+                {(visibleProjects.find((p) => p.id === selectedReadyId)?.requiredComponents || []).map((req) => (
                   <span
                     key={req}
                     className="text-[10px] bg-slate-900 border border-slate-700 text-emerald-300 px-2 py-0.5 rounded-full"
@@ -590,12 +638,12 @@ export default function App() {
           </div>
 
           {/* Right Component Palette */}
-          <ComponentPalette onQuickAdd={handleQuickAdd} />
+          <ComponentPalette onQuickAdd={handleQuickAdd} disabledTools={adminConfig.disabledTools} />
         </main>
       )}
 
       {/* ── CODE & SIMULATE MODE ── */}
-      {mainMode === 'code' && (
+      {mainMode === 'code' && adminConfig.features.showCodeMode && (
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-3 md:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Column: Code Editor & Inspector */}
           <section className="lg:col-span-5 flex flex-col gap-3">
@@ -622,6 +670,7 @@ export default function App() {
                   height="340px"
                   theme={oneDark}
                   extensions={[cpp()]}
+                  readOnly={Boolean(adminConfig.features.readOnlyCode)}
                   onChange={(val) => setCode(val)}
                   basicSetup={{
                     lineNumbers: true,
@@ -687,7 +736,7 @@ export default function App() {
       )}
 
       <footer className="border-t border-slate-800/80 bg-slate-950 py-2 px-4 text-center text-[11px] text-slate-500">
-        RoboTest Lab v2.0 • React + Vite + Tailwind CSS • All in One Tech
+        {adminConfig.footerText}
       </footer>
 
       <LibraryManagerModal
@@ -699,6 +748,34 @@ export default function App() {
         onInstallLib={handleInstallLib}
         onRemoveLib={handleRemoveLib}
         onInsertInclude={handleInsertInclude}
+      />
+
+      <AdminPanelModal
+        open={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        config={adminConfig}
+        onUpdateConfig={(next) => {
+          setAdminConfig(next);
+          if (next.features?.autoInstallLibs !== undefined) {
+            setAutoInstallLibs(next.features.autoInstallLibs);
+          }
+        }}
+        onResetConfig={() => {
+          setAdminConfig(DEFAULT_ADMIN_CONFIG);
+          showToast('Admin settings reset to default');
+        }}
+        stats={{
+          totalProjects: visibleProjects.length,
+          activeTools: PALETTE_COMPONENTS.length - (adminConfig.disabledTools?.length || 0),
+          installedLibs: installedLibs.length,
+          canvasParts: canvasComponents.length,
+          wires: wires.length,
+        }}
+        onClearAllStorage={() => {
+          localStorage.clear();
+          showToast('সব সেভ করা ডেটা মুছে ফেলা হয়েছে');
+          setTimeout(() => window.location.reload(), 700);
+        }}
       />
     </div>
   );

@@ -491,13 +491,14 @@ const MINIMUM_TYPES = new Set([
 
 const CATEGORIES = ['All', 'Minimum', 'Basic', 'Output', 'Input', 'Sensors', 'Power'];
 
-export default function ComponentPalette({ onQuickAdd }) {
+export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return PALETTE_COMPONENTS.filter((c) => {
+      if (disabledTools.includes(c.type)) return false;
       const catOk =
         category === 'All' ||
         (category === 'Minimum' ? MINIMUM_TYPES.has(c.type) : c.category === category);
@@ -510,7 +511,7 @@ export default function ComponentPalette({ onQuickAdd }) {
         c.category.toLowerCase().includes(q)
       );
     });
-  }, [query, category]);
+  }, [query, category, disabledTools]);
 
   const handleDragStart = (e, comp) => {
     e.dataTransfer.setData('application/json', JSON.stringify(comp));
