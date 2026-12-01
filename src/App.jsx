@@ -20,6 +20,14 @@ import LibraryManagerModal from './components/LibraryManagerModal';
 import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelModal';
 import LoginPage from './components/LoginPage';
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
+import {
+  isFirebaseConfigured,
+  subscribeFirebaseAuth,
+  firebaseSignOut,
+  saveUserSettingsToCloud,
+  loadAdminConfigFromCloud,
+  saveAdminConfigToCloud,
+} from './engine/firebase';
 
 export default function App() {
   const [board, setBoard] = useState(() => localStorage.getItem('rtl_board') || 'uno');
@@ -183,6 +191,56 @@ export default function App() {
   useEffect(() => { localStorage.setItem('rtl_installed_libs', JSON.stringify(installedLibs)); }, [installedLibs]);
   useEffect(() => { localStorage.setItem('rtl_auto_libs', String(autoInstallLibs)); }, [autoInstallLibs]);
   useEffect(() => { localStorage.setItem('rtl_admin_config', JSON.stringify(adminConfig)); }, [adminConfig]);
+
+  // ── Firebase Cloud Auth & Settings Sync ──
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    loadAdminConfigFromCloud().then((cloudCfg) => {
+      if (cloudCfg) {
+        setAdminConfig((prev) => ({
+          ...prev,
+          ...cloudCfg,
+          features: { ...prev.features, ...(cloudCfg.features || {}) },
+          enabledBoards: { ...prev.enabledBoards, ...(cloudCfg.enabledBoards || {}) },
+        }));
+      }
+    });
+    const unsub = subscribeFirebaseAuth((fbUser) => {
+      if (fbUser) {
+        setCurrentUser(fbUser);
+        if (fbUser.savedSettings) {
+          const s = fbUser.savedSettings;
+          if (s.board) setBoard(s.board);
+          if (typeof s.code === 'string') setCode(s.code);
+          if (Array.isArray(s.canvasComponents) && s.canvasComponents.length > 0) {
+            setCanvasComponents(s.canvasComponents);
+          }
+          if (Array.isArray(s.wires)) setWires(s.wires);
+          if (Array.isArray(s.installedLibs) && s.installedLibs.length > 0) {
+            setInstalledLibs(s.installedLibs);
+          }
+        }
+      } else {
+        setCurrentUser((prev) => (prev?.role === 'guest' ? prev : null));
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Debounced save of logged-in user's settings to Firestore
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const timer = setTimeout(() => {
+      saveUserSettingsToCloud(currentUser.uid, {
+        board,
+        code,
+        canvasComponents,
+        wires,
+        installedLibs,
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [currentUser?.uid, board, code, canvasComponents, wires, installedLibs]);
 
   const visibleProjects = useMemo(() => {
     const base = READY_PROJECTS.filter((p) => !(adminConfig.disabledProjects || []).includes(p.id));
@@ -398,8 +456,9 @@ export default function App() {
     showToast(`স্বাগতম, ${user.name}!`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     simRef.current?.stop();
+    await firebaseSignOut();
     setCurrentUser(null);
     localStorage.removeItem('rtl_user');
   };
@@ -412,7 +471,7 @@ export default function App() {
         siteTitle={adminConfig.siteTitle}
         siteSubtitle={adminConfig.siteSubtitle}
         allowGuest={adminConfig.features.allowGuest}
-        onLoginSuccess={handleLoginSuccess}
+        onGuestLogin={handleLoginSuccess}
       />
     );
   }
@@ -798,6 +857,9 @@ export default function App() {
         config={adminConfig}
         onUpdateConfig={(next) => {
           setAdminConfig(next);
+          if (currentUser?.role === 'admin' && isFirebaseConfigured()) {
+            saveAdminConfigToCloud(next);
+          }
           if (next.features?.autoInstallLibs !== undefined) {
             setAutoInstallLibs(next.features.autoInstallLibs);
           }
