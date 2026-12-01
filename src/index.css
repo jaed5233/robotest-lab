@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Custom dark theme scrollbars & hardware animations */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #4c1d95;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7e22ce;
+}
+
+.cm-editor {
+  height: 100%;
+  font-size: 13.5px;
+  background: #0b1120 !important;
+}
+.cm-editor .cm-gutters {
+  background: #0f172a !important;
+  border-right: 1px solid #1e293b !important;
+  color: #64748b !important;
+}
+
+@keyframes buzzerPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 18px 4px rgba(251, 191, 36, 0.45);
+  }
+}
+
+.buzzer-pulse {
+  animation: buzzerPulse 0.35s infinite ease-in-out;
+}
+
+@keyframes wireDash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.wire-flow {
+  stroke-dasharray: 5 3;
+  animation: wireDash 0.8s linear infinite;
+}

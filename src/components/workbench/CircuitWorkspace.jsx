@@ -1,0 +1,1220 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCw, Trash2, Zap, Tag, Maximize2, CornerDownRight } from 'lucide-react';
+import { BOARD_SPECS } from '../../engine/boards';
+import { getBreadboardGroupHoles } from '../../engine/netlist';
+import { PALETTE_COMPONENTS } from './ComponentPalette';
+import RealBoardSVG from './RealBoardSVG';
+import DisplayZoomModal from './DisplayZoomModal';
+
+function buildBentWirePath(points) {
+  if (!points || points.length < 2) return '';
+  if (points.length === 2) {
+    const [p1, p2] = points;
+    const midY = (p1.y + p2.y) / 2 - Math.min(45, Math.abs(p2.x - p1.x) * 0.18 + 18);
+    return `M ${p1.x} ${p1.y} Q ${(p1.x + p2.x) / 2} ${midY} ${p2.x} ${p2.y}`;
+  }
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    const dx1 = curr.x - prev.x;
+    const dy1 = curr.y - prev.y;
+    const dx2 = next.x - curr.x;
+    const dy2 = next.y - curr.y;
+    const len1 = Math.hypot(dx1, dy1) || 1;
+    const len2 = Math.hypot(dx2, dy2) || 1;
+    const r = Math.min(10, len1 / 3, len2 / 3);
+    const sx = curr.x - (dx1 / len1) * r;
+    const sy = curr.y - (dy1 / len1) * r;
+    const ex = curr.x + (dx2 / len2) * r;
+    const ey = curr.y + (dy2 / len2) * r;
+    d += ` L ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${curr.x} ${curr.y} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  }
+  const last = points[points.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+// ── LAYOUT CONSTANTS ──────────────────────────────────────────────────────────
+const VW = 960;
+const VH = 580;
+
+const ARD_POS = { x: 24, y: 24, w: 460, h: 118 };
+const BB_POS = { x: 24, y: 178 };
+
+const BB = {
+  COLS: 30,
+  HOLE_R: 4.2,
+  GAP: 14.5,
+  RAIL_H: 13,
+  RAIL_GAP: 13,
+  PAD: 14,
+};
+
+const WIRE_PALETTE = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#f97316'];
+
+// ── COORDINATE HELPERS ────────────────────────────────────────────────────────
+function getArduinoPinCoords(board) {
+  const spec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+  const map = {};
+  const topCount = spec.topPins.length;
+  const botCount = spec.bottomPins.length;
+
+  spec.topPins.forEach((p, idx) => {
+    const x = ARD_POS.x + 28 + idx * ((ARD_POS.w - 56) / Math.max(1, topCount - 1));
+    const y = ARD_POS.y + 16;
+    map[`ARD_PIN_${p.label}`] = { x, y, label: p.label, num: p.num, kind: 'digital' };
+  });
+
+  spec.bottomPins.forEach((p, idx) => {
+    const x = ARD_POS.x + 28 + idx * ((ARD_POS.w - 56) / Math.max(1, botCount - 1));
+    const y = ARD_POS.y + ARD_POS.h - 16;
+    const nodeId = p.power ? `ARD_${p.power}` : `ARD_PIN_${p.label}`;
+    map[nodeId] = { x, y, label: p.label, num: p.num, power: p.power, kind: p.power ? 'power' : 'analog' };
+  });
+
+  return map;
+}
+
+function getBreadboardHoleCoords() {
+  const map = {};
+  const { COLS, GAP, RAIL_H, RAIL_GAP, PAD } = BB;
+  const topRows = ['a', 'b', 'c', 'd', 'e'];
+  const botRows = ['f', 'g', 'h', 'i', 'j'];
+
+  for (let ci = 0; ci < COLS; ci++) {
+    const cx = BB_POS.x + PAD + ci * GAP + GAP / 2;
+
+    // Top power rails
+    map[`railP_top-${ci}`] = { x: cx, y: BB_POS.y + PAD + RAIL_H / 2 };
+    map[`railN_top-${ci}`] = { x: cx, y: BB_POS.y + PAD + RAIL_H + RAIL_GAP / 2 + 2 };
+
+    // Top terminal strip (a-e)
+    topRows.forEach((row, ri) => {
+      const cy = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2;
+      map[`top-${ci}-${row}`] = { x: cx, y: cy };
+    });
+
+    // Bottom terminal strip (f-j)
+    botRows.forEach((row, ri) => {
+      const cy = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2;
+      map[`bot-${ci}-${row}`] = { x: cx, y: cy };
+    });
+
+    // Bottom power rails
+    const botRailBase = BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + (topRows.length + botRows.length) * GAP + 12 + 8;
+    map[`railP_bot-${ci}`] = { x: cx, y: botRailBase };
+    map[`railN_bot-${ci}`] = { x: cx, y: botRailBase + RAIL_GAP };
+  }
+
+  return map;
+}
+
+function rotatePoint(dx, dy, angleDeg, cx = 30, cy = 20) {
+  const rad = ((angleDeg || 0) * Math.PI) / 180;
+  const cos = Math.round(Math.cos(rad));
+  const sin = Math.round(Math.sin(rad));
+  const rx = dx - cx;
+  const ry = dy - cy;
+  return {
+    dx: cx + rx * cos - ry * sin,
+    dy: cy + rx * sin + ry * cos,
+  };
+}
+
+function getComponentPins(comp) {
+  const def = PALETTE_COMPONENTS.find((p) => p.type === comp.type);
+  const pins = comp.pins || def?.pins || [];
+  const rot = comp.rotation || 0;
+  return pins.map((p) => {
+    const defPin = def?.pins?.find((dp) => dp.id === p.id);
+    const r = rotatePoint(p.dx, p.dy, rot, 30, 20);
+    return {
+      ...p,
+      short: p.short || defPin?.short || p.id,
+      nodeId: `comp-${comp.id}-${p.id}`,
+      x: comp.x + r.dx,
+      y: comp.y + r.dy,
+      relX: r.dx - 30,
+      relY: r.dy - 20,
+    };
+  });
+}
+
+// ── COMPONENT BODY RENDERER ──────────────────────────────────────────────────
+function CanvasComponent({
+  comp,
+  selected,
+  simState,
+  status,
+  wireMode,
+  showPinLabels,
+  onSelect,
+  onMouseDown,
+  onPinClick,
+  onButtonPress,
+  onButtonRelease,
+}) {
+  const { type, x, y, color, id, rotation = 0 } = comp;
+  const ledColor = comp.props?.color || comp.defaultProps?.color || color || '#ef4444';
+  const linkedPin = status?.linkedPin;
+
+  const isLedActive =
+    type === 'LED' &&
+    linkedPin !== null &&
+    linkedPin !== undefined &&
+    status?.hasGnd &&
+    (Boolean(simState?.digitalOut?.[linkedPin]) || (simState?.pwmOut?.[linkedPin] || 0) > 0);
+
+  const isBuzzerActive =
+    type === 'Buzzer' &&
+    linkedPin !== null &&
+    linkedPin !== undefined &&
+    status?.hasGnd &&
+    (simState?.buzzerFreqs?.[linkedPin] || 0) > 0;
+
+  const isButtonPressed =
+    type === 'Push Button' &&
+    linkedPin !== null &&
+    linkedPin !== undefined &&
+    Boolean(simState?.buttonPressed?.[linkedPin]);
+
+  const servoAngle =
+    type === 'Servo Motor' && linkedPin !== null && linkedPin !== undefined
+      ? simState?.servoAngles?.[linkedPin] ?? 90
+      : 90;
+
+  const pins = getComponentPins(comp);
+
+  return (
+    <g
+      onMouseDown={(e) => onMouseDown(e, comp)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(id);
+      }}
+      style={{ cursor: wireMode ? 'crosshair' : 'grab', userSelect: 'none' }}
+    >
+      {/* Rotated visual body */}
+      <g transform={`translate(${x},${y}) rotate(${rotation}, 30, 20)`}>
+        {selected && (
+          <rect
+            x="-6"
+            y="-6"
+            width="72"
+            height="54"
+            rx="6"
+            fill="rgba(251,191,36,0.06)"
+            stroke="#fbbf24"
+            strokeWidth="1.5"
+            strokeDasharray="4 2"
+          />
+        )}
+
+        {type === 'Resistor' && (
+          <>
+            <line x1="0" y1="20" x2="12" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <rect x="12" y="12" width="36" height="16" rx="3" fill="#fde68a" stroke="#b45309" strokeWidth="1.5" />
+            <line x1="19" y1="12" x2="19" y2="28" stroke="#dc2626" strokeWidth="2.5" />
+            <line x1="26" y1="12" x2="26" y2="28" stroke="#dc2626" strokeWidth="2.5" />
+            <line x1="33" y1="12" x2="33" y2="28" stroke="#92400e" strokeWidth="2.5" />
+            <line x1="40" y1="12" x2="40" y2="28" stroke="#eab308" strokeWidth="1.8" />
+            <line x1="48" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <text x="30" y="8" textAnchor="middle" fill="#fbbf24" fontSize="8" fontFamily="monospace" fontWeight="bold">
+              {comp.props?.resistance ?? comp.defaultProps?.resistance ?? 220}Ω
+            </text>
+          </>
+        )}
+
+        {type === 'LED' && (
+          <g style={isLedActive ? { filter: `drop-shadow(0 0 10px ${ledColor})` } : undefined}>
+            <line x1="0" y1="20" x2="14" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <circle
+              cx="30"
+              cy="20"
+              r="12"
+              fill={isLedActive ? ledColor : '#1e293b'}
+              fillOpacity={isLedActive ? 0.95 : 0.8}
+              stroke={ledColor}
+              strokeWidth="2"
+            />
+            <polygon points="24,14 24,26 35,20" fill={isLedActive ? '#fef08a' : ledColor} opacity="0.9" />
+            <line x1="36" y1="14" x2="36" y2="26" stroke="#e2e8f0" strokeWidth="2" />
+            <line x1="42" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <text x="10" y="13" fill="#fca5a5" fontSize="7" fontFamily="monospace">+</text>
+            <text x="48" y="13" fill="#93c5fd" fontSize="7" fontFamily="monospace">−</text>
+            {isLedActive && (
+              <>
+                <line x1="39" y1="6" x2="45" y2="0" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="44" y1="10" x2="50" y2="4" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
+              </>
+            )}
+          </g>
+        )}
+
+        {type === 'Diode' && (
+          <>
+            <line x1="0" y1="20" x2="14" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <rect x="14" y="12" width="32" height="16" rx="2" fill="#1e293b" stroke={color} strokeWidth="1.5" />
+            <polygon points="22,14 22,26 34,20" fill={color} />
+            <line x1="36" y1="12" x2="36" y2="28" stroke="#e2e8f0" strokeWidth="3" />
+            <line x1="46" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <text x="30" y="8" textAnchor="middle" fill="#c4b5fd" fontSize="7.5" fontFamily="monospace">
+              1N4007
+            </text>
+          </>
+        )}
+
+        {type === 'Push Button' && (
+          <>
+            <line x1="10" y1="4" x2="10" y2="12" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="50" y1="4" x2="50" y2="12" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="10" y1="28" x2="10" y2="36" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="50" y1="28" x2="50" y2="36" stroke="#94a3b8" strokeWidth="2" />
+            <rect x="10" y="8" width="40" height="24" rx="4" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
+            <circle
+              cx="30"
+              cy="20"
+              r="8"
+              fill={isButtonPressed ? '#fbbf24' : color}
+              stroke="#e2e8f0"
+              strokeWidth="1.5"
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => {
+                if (linkedPin !== null && linkedPin !== undefined && onButtonPress) {
+                  e.stopPropagation();
+                  onButtonPress(linkedPin);
+                }
+              }}
+              onPointerUp={(e) => {
+                if (linkedPin !== null && linkedPin !== undefined && onButtonRelease) {
+                  e.stopPropagation();
+                  onButtonRelease(linkedPin);
+                }
+              }}
+            />
+          </>
+        )}
+
+        {type === 'Capacitor' && (
+          <>
+            <line x1="0" y1="20" x2="22" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <line x1="22" y1="8" x2="22" y2="32" stroke={color} strokeWidth="3.5" />
+            <line x1="28" y1="8" x2="28" y2="32" stroke={color} strokeWidth="3.5" />
+            <line x1="28" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <text x="30" y="5" textAnchor="middle" fill={color} fontSize="7.5" fontFamily="monospace">
+              {comp.defaultProps?.capacitance || '100µF'}
+            </text>
+          </>
+        )}
+
+        {type === 'Buzzer' && (
+          <g style={isBuzzerActive ? { filter: 'drop-shadow(0 0 8px #f59e0b)' } : undefined}>
+            <circle cx="30" cy="22" r="15" fill="#0f172a" stroke={isBuzzerActive ? '#fbbf24' : color} strokeWidth="2" />
+            <circle cx="30" cy="22" r="6" fill={isBuzzerActive ? '#fbbf24' : color} opacity={isBuzzerActive ? 1 : 0.45} />
+            <line x1="8" y1="22" x2="15" y2="22" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="45" y1="22" x2="52" y2="22" stroke="#94a3b8" strokeWidth="2" />
+            <text x="30" y="45" textAnchor="middle" fill={color} fontSize="7" fontFamily="monospace">
+              BUZZER
+            </text>
+          </g>
+        )}
+
+        {type === 'Potentiometer' && (
+          <>
+            <rect x="6" y="4" width="48" height="30" rx="5" fill="#0f172a" stroke={color} strokeWidth="2" />
+            <circle cx="30" cy="19" r="8" fill="none" stroke={color} strokeWidth="2" />
+            <line x1="30" y1="19" x2="30" y2="11" stroke="#fbbf24" strokeWidth="2" />
+            <line x1="8" y1="34" x2="8" y2="40" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="30" y1="34" x2="30" y2="40" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="52" y1="34" x2="52" y2="40" stroke="#94a3b8" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Servo Motor' && (
+          <>
+            <rect x="6" y="6" width="48" height="28" rx="4" fill="#0f172a" stroke={color} strokeWidth="2" />
+            <circle cx="36" cy="20" r="7" fill="#1e293b" stroke={color} strokeWidth="1.5" />
+            <line
+              x1="36"
+              y1="20"
+              x2="36"
+              y2="8"
+              stroke="#fbbf24"
+              strokeWidth="3"
+              strokeLinecap="round"
+              style={{ transformOrigin: '36px 20px', transform: `rotate(${servoAngle - 90}deg)` }}
+            />
+            <line x1="10" y1="34" x2="10" y2="42" stroke="#f59e0b" strokeWidth="2" />
+            <line x1="30" y1="34" x2="30" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="50" y1="34" x2="50" y2="42" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Ultrasonic HC-SR04' && (
+          <>
+            <rect x="2" y="6" width="56" height="28" rx="4" fill="#0e7490" stroke="#22d3ee" strokeWidth="1.5" />
+            <circle cx="16" cy="20" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.5" />
+            <circle cx="44" cy="20" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.5" />
+            <line x1="6" y1="34" x2="6" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="22" y1="34" x2="22" y2="42" stroke="#22d3ee" strokeWidth="2" />
+            <line x1="38" y1="34" x2="38" y2="42" stroke="#a855f7" strokeWidth="2" />
+            <line x1="54" y1="34" x2="54" y2="42" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Power (5V)' && (
+          <>
+            <line x1="20" y1="0" x2="20" y2="8" stroke="#94a3b8" strokeWidth="2" />
+            <circle cx="20" cy="22" r="14" fill="#0f172a" stroke={color} strokeWidth="2" />
+            <text x="20" y="26" textAnchor="middle" fill={color} fontSize="10" fontWeight="bold">5V</text>
+          </>
+        )}
+
+        {type === 'Power (3.3V)' && (
+          <>
+            <line x1="20" y1="0" x2="20" y2="8" stroke="#94a3b8" strokeWidth="2" />
+            <circle cx="20" cy="22" r="14" fill="#0f172a" stroke={color} strokeWidth="2" />
+            <text x="20" y="25" textAnchor="middle" fill={color} fontSize="8.5" fontWeight="bold">3.3V</text>
+          </>
+        )}
+
+        {type === 'RGB LED' && (
+          <>
+            <circle cx="30" cy="18" r="13" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1.8" />
+            <circle cx="24" cy="16" r="4" fill="#ef4444" />
+            <circle cx="36" cy="16" r="4" fill="#22c55e" />
+            <circle cx="30" cy="23" r="4" fill="#3b82f6" />
+            <line x1="8" y1="30" x2="8" y2="40" stroke="#ef4444" strokeWidth="2" />
+            <line x1="22" y1="30" x2="22" y2="40" stroke="#64748b" strokeWidth="2" />
+            <line x1="38" y1="30" x2="38" y2="40" stroke="#22c55e" strokeWidth="2" />
+            <line x1="52" y1="30" x2="52" y2="40" stroke="#3b82f6" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Slide Switch' && (
+          <>
+            <rect x="6" y="10" width="48" height="18" rx="4" fill="#0f172a" stroke="#64748b" strokeWidth="1.5" />
+            <rect x="12" y="13" width="16" height="12" rx="2" fill={color} />
+            <line x1="10" y1="28" x2="10" y2="38" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="30" y1="28" x2="30" y2="38" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="50" y1="28" x2="50" y2="38" stroke="#94a3b8" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Transistor NPN' && (
+          <>
+            <path d="M 12 26 A 18 18 0 0 1 48 26 Z" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.8" />
+            <text x="30" y="21" textAnchor="middle" fill="#cbd5e1" fontSize="7" fontFamily="monospace">2N2222</text>
+            <line x1="10" y1="26" x2="10" y2="40" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="30" y1="26" x2="30" y2="40" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="50" y1="26" x2="50" y2="40" stroke="#94a3b8" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Photoresistor (LDR)' && (
+          <>
+            <line x1="0" y1="20" x2="16" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <circle cx="30" cy="20" r="13" fill="#78350f" stroke="#eab308" strokeWidth="2" />
+            <path d="M 21 20 Q 25 13 30 20 T 39 20" fill="none" stroke="#fde047" strokeWidth="2" />
+            <line x1="44" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+          </>
+        )}
+
+        {type === 'DC Motor' && (
+          <>
+            <circle cx="30" cy="18" r="14" fill="#0f172a" stroke={color} strokeWidth="2" />
+            <text x="30" y="22" textAnchor="middle" fill={color} fontSize="11" fontWeight="bold">M</text>
+            <line x1="10" y1="30" x2="10" y2="40" stroke="#ef4444" strokeWidth="2" />
+            <line x1="50" y1="30" x2="50" y2="40" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'Relay Module' && (
+          <>
+            <rect x="4" y="4" width="52" height="30" rx="4" fill="#1e3a8a" stroke="#60a5fa" strokeWidth="1.5" />
+            <text x="30" y="21" textAnchor="middle" fill="#fff" fontSize="8" fontFamily="monospace" fontWeight="bold">RELAY 5V</text>
+            <line x1="8" y1="34" x2="8" y2="40" stroke="#ef4444" strokeWidth="2" />
+            <line x1="24" y1="34" x2="24" y2="40" stroke="#fbbf24" strokeWidth="2" />
+            <line x1="40" y1="34" x2="40" y2="40" stroke="#64748b" strokeWidth="2" />
+            <line x1="54" y1="34" x2="54" y2="40" stroke="#22c55e" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'DHT11 Sensor' && (
+          <>
+            <rect x="10" y="4" width="40" height="30" rx="4" fill="#0284c7" stroke="#7dd3fc" strokeWidth="1.5" />
+            <line x1="17" y1="12" x2="43" y2="12" stroke="#0f172a" strokeWidth="2" />
+            <line x1="17" y1="19" x2="43" y2="19" stroke="#0f172a" strokeWidth="2" />
+            <line x1="17" y1="26" x2="43" y2="26" stroke="#0f172a" strokeWidth="2" />
+            <line x1="10" y1="34" x2="10" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="30" y1="34" x2="30" y2="42" stroke="#22d3ee" strokeWidth="2" />
+            <line x1="50" y1="34" x2="50" y2="42" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'PIR Motion' && (
+          <>
+            <rect x="6" y="6" width="48" height="28" rx="4" fill="#0f766e" stroke="#2dd4bf" strokeWidth="1.5" />
+            <circle cx="30" cy="20" r="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
+            <circle cx="30" cy="20" r="6" fill="none" stroke="#94a3b8" strokeDasharray="2 2" />
+            <line x1="10" y1="34" x2="10" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="30" y1="34" x2="30" y2="42" stroke="#fbbf24" strokeWidth="2" />
+            <line x1="50" y1="34" x2="50" y2="42" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'IR Sensor' && (
+          <>
+            <rect x="6" y="6" width="48" height="28" rx="4" fill="#1e293b" stroke={color} strokeWidth="1.5" />
+            <circle cx="20" cy="20" r="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.5" />
+            <circle cx="40" cy="20" r="5" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
+            <line x1="10" y1="34" x2="10" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="30" y1="34" x2="30" y2="42" stroke="#fbbf24" strokeWidth="2" />
+            <line x1="50" y1="34" x2="50" y2="42" stroke="#64748b" strokeWidth="2" />
+          </>
+        )}
+
+        {type === '7-Segment Display' && (
+          <>
+            <rect x="10" y="2" width="40" height="32" rx="3" fill="#0f172a" stroke="#475569" strokeWidth="1.5" />
+            <text x="30" y="26" textAnchor="middle" fill="#ef4444" fontSize="22" fontFamily="monospace" fontWeight="bold">8</text>
+            <line x1="8" y1="34" x2="8" y2="42" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="22" y1="34" x2="22" y2="42" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="36" y1="34" x2="36" y2="42" stroke="#64748b" strokeWidth="2" />
+            <line x1="50" y1="34" x2="50" y2="42" stroke="#94a3b8" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'I2C LCD 16x2' && (
+          <>
+            <rect x="2" y="4" width="56" height="30" rx="4" fill="#14532d" stroke="#22c55e" strokeWidth="1.5" />
+            <rect x="7" y="9" width="46" height="18" rx="2" fill="#84cc16" />
+            <text x="30" y="20" textAnchor="middle" fill="#14532d" fontSize="6.5" fontFamily="monospace" fontWeight="bold">LCD 16x2</text>
+            <line x1="8" y1="34" x2="8" y2="42" stroke="#64748b" strokeWidth="2" />
+            <line x1="22" y1="34" x2="22" y2="42" stroke="#ef4444" strokeWidth="2" />
+            <line x1="38" y1="34" x2="38" y2="42" stroke="#38bdf8" strokeWidth="2" />
+            <line x1="52" y1="34" x2="52" y2="42" stroke="#a855f7" strokeWidth="2" />
+          </>
+        )}
+
+        {type === 'GND' && (
+          <>
+            <line x1="20" y1="0" x2="20" y2="12" stroke="#94a3b8" strokeWidth="2" />
+            <line x1="6" y1="12" x2="34" y2="12" stroke={color} strokeWidth="2.5" />
+            <line x1="10" y1="18" x2="30" y2="18" stroke={color} strokeWidth="2" />
+            <line x1="14" y1="24" x2="26" y2="24" stroke={color} strokeWidth="1.5" />
+          </>
+        )}
+      </g>
+
+      {/* Status badge if wired to an Arduino pin */}
+      {linkedPin !== null && linkedPin !== undefined && (
+        <g transform={`translate(${x + 30}, ${y - 10})`}>
+          <rect x="-18" y="-8" width="36" height="13" rx="4" fill="#0f172a" stroke="#334155" strokeWidth="1" />
+          <text x="0" y="1" textAnchor="middle" fill="#34d399" fontSize="7.5" fontFamily="monospace">
+            Pin {status.pinLabel}
+          </text>
+        </g>
+      )}
+
+      {/* Clickable Pin Terminals + Pin Name Badges */}
+      {pins.map((pin) => {
+        const labelText = pin.short || pin.id;
+        const badgeW = Math.max(16, labelText.length * 5.2 + 6);
+        const lx = pin.relX < -10 ? pin.x - badgeW / 2 - 7 : pin.relX > 10 ? pin.x + badgeW / 2 + 7 : pin.x;
+        const ly = pin.relY < -8 ? pin.y - 11 : pin.relY > 8 ? pin.y + 13 : pin.y + 13;
+
+        return (
+          <g
+            key={pin.id}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinClick(pin.nodeId, pin.x, pin.y);
+            }}
+            style={{ cursor: 'crosshair' }}
+          >
+            <circle
+              cx={pin.x}
+              cy={pin.y}
+              r="5.5"
+              fill="#0f172a"
+              stroke="#fbbf24"
+              strokeWidth="1.5"
+              opacity="0.95"
+            />
+            <circle cx={pin.x} cy={pin.y} r="2.2" fill="#fbbf24" />
+            {(showPinLabels || selected) && (
+              <g pointerEvents="none">
+                <rect
+                  x={lx - badgeW / 2}
+                  y={ly - 6}
+                  width={badgeW}
+                  height="11"
+                  rx="3"
+                  fill="#0f172a"
+                  fillOpacity="0.92"
+                  stroke="#475569"
+                  strokeWidth="0.8"
+                />
+                <text
+                  x={lx}
+                  y={ly + 2}
+                  textAnchor="middle"
+                  fill="#fde68a"
+                  fontSize="6.8"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                >
+                  {labelText}
+                </text>
+              </g>
+            )}
+            <title>{`${comp.label}: ${pin.label} (${labelText})`}</title>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+// ── REALISTIC TINKERCAD BREADBOARD ───────────────────────────────────────────
+function Breadboard({ holeCoords, hoveredHole, onHoverHole, onHoleClick, activeConnections }) {
+  const { COLS, HOLE_R, GAP, RAIL_H, RAIL_GAP, PAD } = BB;
+  const topRows = ['a', 'b', 'c', 'd', 'e'];
+  const botRows = ['f', 'g', 'h', 'i', 'j'];
+
+  const bbWidth = COLS * GAP + PAD * 2;
+  const bbHeight = PAD * 2 + RAIL_H + RAIL_GAP + 10 + (topRows.length + botRows.length) * GAP + 12 + 8 + RAIL_GAP + 12;
+
+  const highlightedHoles = useMemo(
+    () => new Set(getBreadboardGroupHoles(hoveredHole)),
+    [hoveredHole]
+  );
+
+  const renderHole = (id, defaultColor = '#1e293b') => {
+    const pt = holeCoords[id];
+    if (!pt) return null;
+    const isHoveredGroup = highlightedHoles.has(id);
+    const isWired = activeConnections?.has(id);
+
+    return (
+      <g
+        key={id}
+        onMouseEnter={() => onHoverHole(id)}
+        onMouseLeave={() => onHoverHole(null)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onHoleClick(id, pt.x, pt.y);
+        }}
+        style={{ cursor: 'crosshair' }}
+      >
+        {isHoveredGroup && (
+          <circle cx={pt.x} cy={pt.y} r={HOLE_R + 2.5} fill="none" stroke="#4ade80" strokeWidth="1.6" />
+        )}
+        <rect
+          x={pt.x - HOLE_R}
+          y={pt.y - HOLE_R}
+          width={HOLE_R * 2}
+          height={HOLE_R * 2}
+          rx="1.5"
+          fill={isWired ? '#fbbf24' : defaultColor}
+          stroke="#0f172a"
+          strokeWidth="1"
+        />
+      </g>
+    );
+  };
+
+  return (
+    <g>
+      {/* Breadboard body */}
+      <rect
+        x={BB_POS.x}
+        y={BB_POS.y}
+        width={bbWidth}
+        height={bbHeight}
+        rx="8"
+        fill="#f1f5f9"
+        stroke="#94a3b8"
+        strokeWidth="2"
+      />
+      {/* Top & bottom power rail stripes */}
+      <line
+        x1={BB_POS.x + PAD}
+        y1={BB_POS.y + PAD + 2}
+        x2={BB_POS.x + bbWidth - PAD}
+        y2={BB_POS.y + PAD + 2}
+        stroke="#ef4444"
+        strokeWidth="1.5"
+      />
+      <line
+        x1={BB_POS.x + PAD}
+        y1={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 6}
+        x2={BB_POS.x + bbWidth - PAD}
+        y2={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 6}
+        stroke="#3b82f6"
+        strokeWidth="1.5"
+      />
+
+      {/* Center IC ravine */}
+      <rect
+        x={BB_POS.x + PAD}
+        y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 2}
+        width={COLS * GAP}
+        height="8"
+        rx="2"
+        fill="#cbd5e1"
+      />
+
+      {/* Row labels */}
+      {topRows.map((row, ri) => (
+        <text
+          key={row}
+          x={BB_POS.x + 7}
+          y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + ri * GAP + GAP / 2 + 3}
+          fill="#475569"
+          fontSize="8"
+          fontFamily="monospace"
+          fontWeight="bold"
+        >
+          {row}
+        </text>
+      ))}
+      {botRows.map((row, ri) => (
+        <text
+          key={row}
+          x={BB_POS.x + 7}
+          y={BB_POS.y + PAD + RAIL_H + RAIL_GAP + 10 + topRows.length * GAP + 12 + ri * GAP + GAP / 2 + 3}
+          fill="#475569"
+          fontSize="8"
+          fontFamily="monospace"
+          fontWeight="bold"
+        >
+          {row}
+        </text>
+      ))}
+
+      {/* Holes */}
+      {Array.from({ length: COLS }).map((_, ci) => (
+        <React.Fragment key={ci}>
+          {renderHole(`railP_top-${ci}`, '#b91c1c')}
+          {renderHole(`railN_top-${ci}`, '#1d4ed8')}
+          {topRows.map((row) => renderHole(`top-${ci}-${row}`))}
+          {botRows.map((row) => renderHole(`bot-${ci}-${row}`))}
+          {renderHole(`railP_bot-${ci}`, '#b91c1c')}
+          {renderHole(`railN_bot-${ci}`, '#1d4ed8')}
+        </React.Fragment>
+      ))}
+    </g>
+  );
+}
+
+// ── MAIN WORKSPACE ───────────────────────────────────────────────────────────
+export default function CircuitWorkspace({
+  board,
+  placedComponents,
+  wires,
+  onWiresChange,
+  onDrop,
+  onMove,
+  onUpdateProps,
+  onRotate,
+  onDelete,
+  onLoadStarter,
+  simState,
+  serialLogs,
+  componentStatus,
+  onButtonPress,
+  onButtonRelease,
+}) {
+  const svgRef = useRef(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectedWireId, setSelectedWireId] = useState(null);
+  const [dragging, setDragging] = useState(null);
+  const [draggingBend, setDraggingBend] = useState(null); // { wireId, idx }
+  const [wireStart, setWireStart] = useState(null); // { nodeId, pt, waypoints: [] }
+  const [hoverPt, setHoverPt] = useState(null);
+  const [hoveredHole, setHoveredHole] = useState(null);
+  const [wireColor, setWireColor] = useState(WIRE_PALETTE[0]);
+  const [showPinLabels, setShowPinLabels] = useState(true);
+  const [zoomedDisplayId, setZoomedDisplayId] = useState(null);
+
+  const ardPinCoords = useMemo(() => getArduinoPinCoords(board), [board]);
+  const bbHoleCoords = useMemo(() => getBreadboardHoleCoords(), []);
+
+  // Build dynamic map of all nodeId -> { x, y }
+  const allNodeCoords = useMemo(() => {
+    const map = { ...ardPinCoords, ...bbHoleCoords };
+    for (const comp of placedComponents) {
+      for (const pin of getComponentPins(comp)) {
+        map[pin.nodeId] = { x: pin.x, y: pin.y };
+      }
+    }
+    return map;
+  }, [ardPinCoords, bbHoleCoords, placedComponents]);
+
+  const activeConnections = useMemo(() => {
+    const set = new Set();
+    wires.forEach((w) => {
+      set.add(w.fromNode);
+      set.add(w.toNode);
+    });
+    return set;
+  }, [wires]);
+
+  const getSVGPoint = (e) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const rect = svg.getBoundingClientRect();
+    const scaleX = svg.viewBox.baseVal.width / rect.width;
+    const scaleY = svg.viewBox.baseVal.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
+  const handleMouseDown = (e, comp) => {
+    if (wireStart) return;
+    e.stopPropagation();
+    const pt = getSVGPoint(e);
+    setDragging({ id: comp.id, offX: pt.x - comp.x, offY: pt.y - comp.y });
+    setSelectedId(comp.id);
+    setSelectedWireId(null);
+  };
+
+  const handleMouseMove = useCallback(
+    (e) => {
+      const pt = getSVGPoint(e);
+      if (dragging) {
+        onMove(dragging.id, Math.round(pt.x - dragging.offX), Math.round(pt.y - dragging.offY));
+      }
+      if (draggingBend) {
+        onWiresChange(
+          wires.map((w) => {
+            if (w.id !== draggingBend.wireId) return w;
+            const nextWp = [...(w.waypoints || [])];
+            nextWp[draggingBend.idx] = { x: Math.round(pt.x), y: Math.round(pt.y) };
+            return { ...w, waypoints: nextWp };
+          })
+        );
+      }
+      if (wireStart) {
+        setHoverPt(pt);
+      }
+    },
+    [dragging, draggingBend, wireStart, wires, onMove, onWiresChange]
+  );
+
+  const handleMouseUp = useCallback(() => {
+    setDragging(null);
+    setDraggingBend(null);
+  }, []);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDropOnCanvas = (e) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData('application/json');
+    if (!raw) return;
+    const comp = JSON.parse(raw);
+    const pt = getSVGPoint(e);
+    onDrop(comp, Math.round(pt.x - 30), Math.round(pt.y - 20));
+  };
+
+  const handleNodeClick = (nodeId, x, y) => {
+    if (!wireStart) {
+      setWireStart({ nodeId, pt: { x, y }, waypoints: [] });
+      setHoverPt({ x, y });
+    } else {
+      if (wireStart.nodeId === nodeId) {
+        setWireStart(null);
+        setHoverPt(null);
+        return;
+      }
+      const newWire = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        fromNode: wireStart.nodeId,
+        toNode: nodeId,
+        waypoints: wireStart.waypoints || [],
+        color: wireColor,
+      };
+      onWiresChange([...wires, newWire]);
+      setWireStart(null);
+      setHoverPt(null);
+    }
+  };
+
+  const handleAddBendToWire = (wireId, customPt = null) => {
+    onWiresChange(
+      wires.map((w) => {
+        if (w.id !== wireId) return w;
+        const p1 = allNodeCoords[w.fromNode];
+        const p2 = allNodeCoords[w.toNode];
+        if (!p1 || !p2) return w;
+        const pts = [p1, ...(w.waypoints || []), p2];
+        const mid = customPt || {
+          x: Math.round((pts[0].x + pts[pts.length - 1].x) / 2),
+          y: Math.round((pts[0].y + pts[pts.length - 1].y) / 2 - 24),
+        };
+        return { ...w, waypoints: [...(w.waypoints || []), mid] };
+      })
+    );
+  };
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (e.key === 'Escape') {
+        setWireStart(null);
+        setHoverPt(null);
+        setSelectedId(null);
+        setSelectedWireId(null);
+      }
+      if ((e.key === 'r' || e.key === 'R') && selectedId && document.activeElement.tagName !== 'INPUT') {
+        onRotate(selectedId);
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.tagName !== 'INPUT') {
+        if (selectedId) {
+          onDelete(selectedId);
+          setSelectedId(null);
+        } else if (selectedWireId) {
+          onWiresChange(wires.filter((w) => w.id !== selectedWireId));
+          setSelectedWireId(null);
+        }
+      }
+    },
+    [selectedId, selectedWireId, wires, onDelete, onRotate, onWiresChange]
+  );
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
+
+  const selectedComp = placedComponents.find((c) => c.id === selectedId);
+  const displayComps = placedComponents.filter(
+    (c) => c.type === 'I2C LCD 16x2' || c.type === '7-Segment Display'
+  );
+  const zoomedDisplayComp = placedComponents.find((c) => c.id === zoomedDisplayId) || null;
+
+  return (
+    <div
+      className="relative flex-1 bg-slate-950 rounded-xl border border-slate-700/70 overflow-hidden"
+      onDragOver={handleDragOver}
+      onDrop={handleDropOnCanvas}
+    >
+      {/* Top-left Toolbar */}
+      <div className="absolute top-2.5 left-3 z-10 flex flex-wrap items-center gap-2">
+        <span
+          className={`text-[11px] px-2.5 py-1 rounded-full border backdrop-blur-sm ${
+            wireStart
+              ? 'bg-amber-950/90 border-amber-400 text-amber-200 font-medium'
+              : 'bg-slate-900/80 border-slate-700 text-slate-300'
+          }`}
+        >
+          {wireStart
+            ? '⚡ বাঁক দিতে খালি জায়গায় ক্লিক করুন • শেষ করতে পিন/হোল ক্লিক করুন • Esc বাতিল'
+            : '🔌 পিন/হোল ক্লিক করে তার টানুন (ডাবল-ক্লিক তার = বাঁক) • ডান থেকে পার্টস ড্র্যাগ করুন'}
+        </span>
+
+        {/* Wire color picker */}
+        <div className="flex items-center gap-1 bg-slate-900/85 border border-slate-700 rounded-full px-2 py-1">
+          <span className="text-[10px] text-slate-400 mr-1">Wire:</span>
+          {WIRE_PALETTE.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => {
+                setWireColor(c);
+                if (selectedWireId) {
+                  onWiresChange(wires.map((w) => (w.id === selectedWireId ? { ...w, color: c } : w)));
+                }
+              }}
+              className={`w-3.5 h-3.5 rounded-full transition cursor-pointer ${
+                wireColor === c ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'
+              }`}
+              style={{ backgroundColor: c }}
+              title="Wire color"
+            />
+          ))}
+        </div>
+
+        {onLoadStarter && (
+          <button
+            type="button"
+            onClick={onLoadStarter}
+            className="inline-flex items-center gap-1 text-[11px] bg-purple-700/90 hover:bg-purple-600 text-white px-2.5 py-1 rounded-full border border-purple-500/50 transition cursor-pointer"
+          >
+            <Zap className="w-3 h-3 text-amber-300" />
+            Demo LED সার্কিট
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowPinLabels((v) => !v)}
+          className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border transition cursor-pointer ${
+            showPinLabels
+              ? 'bg-amber-950/90 border-amber-400/60 text-amber-200'
+              : 'bg-slate-900/80 border-slate-700 text-slate-400 hover:text-white'
+          }`}
+          title="সব কম্পোনেন্টের পিনের নাম দেখান/লুকান"
+        >
+          <Tag className="w-3 h-3" />
+          পিন নাম: {showPinLabels ? 'ON' : 'OFF'}
+        </button>
+
+        {displayComps.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setZoomedDisplayId(displayComps[0].id)}
+            className="inline-flex items-center gap-1 text-[11px] bg-emerald-700/90 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-full border border-emerald-400/50 transition cursor-pointer shadow"
+            title="ডিসপ্লে বড় করে দেখুন"
+          >
+            <Maximize2 className="w-3 h-3" />
+            📺 ডিসপ্লে বড় দেখুন
+          </button>
+        )}
+      </div>
+
+      {/* Floating Inspector for Selected Component or Wire */}
+      {(selectedComp || selectedWireId) && (
+        <div className="absolute top-2.5 right-3 z-10 flex items-center gap-2 bg-slate-900/95 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs shadow-xl">
+          {selectedComp && (
+            <>
+              <span className="font-semibold text-amber-300">{selectedComp.label}</span>
+              {selectedComp.type === 'Resistor' && (
+                <select
+                  value={selectedComp.props?.resistance ?? 220}
+                  onChange={(e) => onUpdateProps(selectedComp.id, { resistance: Number(e.target.value) })}
+                  className="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-white"
+                >
+                  <option value={220}>220Ω</option>
+                  <option value={470}>470Ω</option>
+                  <option value={1000}>1kΩ</option>
+                  <option value={10000}>10kΩ</option>
+                </select>
+              )}
+              {selectedComp.type === 'LED' && (
+                <select
+                  value={selectedComp.props?.color ?? '#ef4444'}
+                  onChange={(e) => onUpdateProps(selectedComp.id, { color: e.target.value })}
+                  className="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-white"
+                >
+                  <option value="#ef4444">Red</option>
+                  <option value="#22c55e">Green</option>
+                  <option value="#eab308">Yellow</option>
+                  <option value="#3b82f6">Blue</option>
+                </select>
+              )}
+              {(selectedComp.type === 'I2C LCD 16x2' || selectedComp.type === '7-Segment Display') && (
+                <button
+                  type="button"
+                  onClick={() => setZoomedDisplayId(selectedComp.id)}
+                  className="inline-flex items-center gap-1 bg-emerald-700 hover:bg-emerald-600 text-white px-2 py-0.5 rounded cursor-pointer"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  বড় দেখুন
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onRotate(selectedComp.id)}
+                className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded cursor-pointer"
+                title="Rotate 90° (R)"
+              >
+                <RotateCw className="w-3 h-3" />
+                Rotate
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(selectedComp.id);
+                  setSelectedId(null);
+                }}
+                className="inline-flex items-center gap-1 bg-rose-900/70 hover:bg-rose-700 text-rose-200 px-2 py-0.5 rounded cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </>
+          )}
+          {selectedWireId && !selectedComp && (
+            <>
+              <span className="text-slate-300 text-[11px]">Wire Selected</span>
+              <button
+                type="button"
+                onClick={() => handleAddBendToWire(selectedWireId)}
+                className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-0.5 rounded cursor-pointer"
+                title="তারে একটি বাঁক যোগ করুন"
+              >
+                <CornerDownRight className="w-3 h-3" />
+                + বাঁক
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onWiresChange(wires.filter((w) => w.id !== selectedWireId));
+                  setSelectedWireId(null);
+                }}
+                className="inline-flex items-center gap-1 bg-rose-900/70 hover:bg-rose-700 text-rose-200 px-2 py-0.5 rounded cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete Wire
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${VW} ${VH}`}
+        width="100%"
+        height="100%"
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onClick={(e) => {
+          if (wireStart) {
+            const pt = getSVGPoint(e);
+            setWireStart((prev) => ({
+              ...prev,
+              waypoints: [...(prev.waypoints || []), { x: Math.round(pt.x), y: Math.round(pt.y) }],
+            }));
+            return;
+          }
+          if (!dragging && !draggingBend) {
+            setSelectedId(null);
+            setSelectedWireId(null);
+          }
+        }}
+        style={{ touchAction: 'none' }}
+      >
+        {/* Background dot grid */}
+        <defs>
+          <pattern id="bb-grid" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="10" cy="10" r="0.9" fill="#1e293b" />
+          </pattern>
+        </defs>
+        <rect width={VW} height={VH} fill="url(#bb-grid)" />
+
+        {/* Realistic Board View on Workbench */}
+        <RealBoardSVG
+          board={board}
+          pos={ARD_POS}
+          simState={simState}
+          pinCoords={ardPinCoords}
+          onPinClick={handleNodeClick}
+          wireStartNode={wireStart?.nodeId}
+        />
+
+        {/* Breadboard */}
+        <Breadboard
+          holeCoords={bbHoleCoords}
+          hoveredHole={hoveredHole}
+          onHoverHole={setHoveredHole}
+          onHoleClick={handleNodeClick}
+          activeConnections={activeConnections}
+        />
+
+        {/* Placed Components */}
+        {placedComponents.map((comp) => (
+          <CanvasComponent
+            key={comp.id}
+            comp={comp}
+            selected={selectedId === comp.id}
+            simState={simState}
+            status={componentStatus?.[comp.id]}
+            wireMode={Boolean(wireStart)}
+            showPinLabels={showPinLabels}
+            onSelect={setSelectedId}
+            onMouseDown={handleMouseDown}
+            onPinClick={handleNodeClick}
+            onButtonPress={onButtonPress}
+            onButtonRelease={onButtonRelease}
+          />
+        ))}
+
+        {/* Bendable Jumper Wires */}
+        {wires.map((w) => {
+          const p1 = allNodeCoords[w.fromNode];
+          const p2 = allNodeCoords[w.toNode];
+          if (!p1 || !p2) return null;
+          const pts = [p1, ...(w.waypoints || []), p2];
+          const d = buildBentWirePath(pts);
+          const isSel = selectedWireId === w.id;
+
+          return (
+            <g
+              key={w.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedWireId(w.id);
+                setSelectedId(null);
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                const pt = getSVGPoint(e);
+                setSelectedWireId(w.id);
+                handleAddBendToWire(w.id, { x: Math.round(pt.x), y: Math.round(pt.y) });
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              {isSel && (
+                <path d={d} fill="none" stroke="#fbbf24" strokeWidth="7" strokeLinecap="round" opacity="0.55" />
+              )}
+              <path d={d} fill="none" stroke={w.color} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d={d} fill="none" stroke="transparent" strokeWidth="12" />
+              <circle cx={p1.x} cy={p1.y} r="3" fill={w.color} stroke="#0f172a" strokeWidth="1" />
+              <circle cx={p2.x} cy={p2.y} r="3" fill={w.color} stroke="#0f172a" strokeWidth="1" />
+
+              {/* Draggable bend point handles when wire is selected */}
+              {isSel &&
+                (w.waypoints || []).map((wp, idx) => (
+                  <circle
+                    key={idx}
+                    cx={wp.x}
+                    cy={wp.y}
+                    r="5.5"
+                    fill="#fbbf24"
+                    stroke="#0f172a"
+                    strokeWidth="1.5"
+                    style={{ cursor: 'move' }}
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      setDraggingBend({ wireId: w.id, idx });
+                    }}
+                  />
+                ))}
+            </g>
+          );
+        })}
+
+        {/* Live multi-bend wire preview */}
+        {wireStart && hoverPt && (
+          <path
+            d={buildBentWirePath([wireStart.pt, ...(wireStart.waypoints || []), hoverPt])}
+            fill="none"
+            stroke={wireColor}
+            strokeWidth="2.5"
+            strokeDasharray="6 3"
+            strokeLinecap="round"
+            pointerEvents="none"
+          />
+        )}
+      </svg>
+
+      {/* Enlarged Display Modal */}
+      <DisplayZoomModal
+        displayComp={zoomedDisplayComp}
+        simState={simState}
+        serialLogs={serialLogs}
+        onClose={() => setZoomedDisplayId(null)}
+      />
+    </div>
+  );
+}
