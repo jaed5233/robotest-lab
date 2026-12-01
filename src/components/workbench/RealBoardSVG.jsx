@@ -7,13 +7,14 @@ import { BOARD_SPECS } from '../../engine/boards';
  */
 export default function RealBoardSVG({
   board,
+  customSpec = null,
   pos,
   simState,
   pinCoords,
   onPinClick,
   wireStartNode,
 }) {
-  const spec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+  const spec = customSpec || BOARD_SPECS[board] || BOARD_SPECS.uno;
   const { x, y, w, h } = pos;
   const pin13High = Boolean(simState?.digitalOut?.[13] || simState?.digitalOut?.[2]);
   const isRunning = Boolean(simState?.running);
@@ -324,6 +325,33 @@ export default function RealBoardSVG({
             style={pin13High ? { filter: 'drop-shadow(0 0 6px #3b82f6)' } : undefined}
           />
           <text x={x + 190} y={y + 71} fill="#93c5fd" fontSize="7" fontFamily="monospace">IO2</text>
+        </g>
+      )}
+
+      {/* ── CUSTOM ADMIN-ADDED BOARD REAL VIEW ───────────────────────────────── */}
+      {!['uno', 'nano', 'mega', 'esp32'].includes(board) && (
+        <g>
+          <rect
+            x={x + 4}
+            y={y + 2}
+            width={w - 8}
+            height={h - 4}
+            rx="10"
+            fill={spec.pcbColor || '#14532d'}
+            stroke="#fbbf24"
+            strokeOpacity="0.5"
+            strokeWidth="1.5"
+          />
+          <rect x={x - 8} y={y + h / 2 - 16} width="28" height="32" rx="3" fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
+          <rect x={x + 165} y={y + 38} width="130" height="42" rx="4" fill="#0f172a" stroke="#475569" strokeWidth="1.5" />
+          <text x={x + 230} y={y + 56} textAnchor="middle" fill="#f8fafc" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+            {spec.name}
+          </text>
+          <text x={x + 230} y={y + 70} textAnchor="middle" fill="#94a3b8" fontSize="7.5" fontFamily="monospace">
+            {spec.mcu || 'Custom MCU'} • {spec.voltage || '5V'}
+          </text>
+          <circle cx={x + w - 38} cy={y + h / 2} r="4.5" fill={isRunning ? '#22c55e' : '#14532d'} />
+          <text x={x + w - 38} y={y + h / 2 + 12} textAnchor="middle" fill="#e2e8f0" fontSize="7" fontFamily="monospace">PWR</text>
         </g>
       )}
 

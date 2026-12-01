@@ -480,7 +480,12 @@ export default function App() {
     localStorage.removeItem('rtl_user');
   };
 
-  const boardSpec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+  const customBoardSpec = useMemo(
+    () => (adminConfig.customBoards || []).find((b) => b.id === board) || null,
+    [adminConfig.customBoards, board]
+  );
+
+  const boardSpec = customBoardSpec || BOARD_SPECS[board] || BOARD_SPECS.uno;
 
   if (adminConfig.features.requireLogin && !currentUser) {
     return (
@@ -526,6 +531,11 @@ export default function App() {
                 {adminConfig.enabledBoards.nano && <option value="nano" className="bg-slate-900">Arduino Nano (5V)</option>}
                 {adminConfig.enabledBoards.mega && <option value="mega" className="bg-slate-900">Arduino Mega (5V)</option>}
                 {adminConfig.enabledBoards.esp32 && <option value="esp32" className="bg-slate-900">ESP32 DevKit (3.3V)</option>}
+                {(adminConfig.customBoards || []).map((cb) => (
+                  <option key={cb.id} value={cb.id} className="bg-slate-900">
+                    ★ {cb.name} ({cb.voltage})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -790,6 +800,7 @@ export default function App() {
             </div>
             <CircuitWorkspace
               board={board}
+              customBoardSpec={customBoardSpec}
               placedComponents={canvasComponents}
               wires={wires}
               onWiresChange={setWires}
@@ -808,7 +819,11 @@ export default function App() {
           </div>
 
           {/* Right Component Palette */}
-          <ComponentPalette onQuickAdd={handleQuickAdd} disabledTools={adminConfig.disabledTools} />
+          <ComponentPalette
+            onQuickAdd={handleQuickAdd}
+            disabledTools={adminConfig.disabledTools}
+            customTools={adminConfig.customTools || []}
+          />
         </main>
       )}
 
@@ -941,11 +956,15 @@ export default function App() {
           onlineNow: realtimeStats.onlineNow,
           totalUsers: realtimeStats.totalUsers,
           totalProjects: visibleProjects.length,
-          activeTools: PALETTE_COMPONENTS.length - (adminConfig.disabledTools?.length || 0),
+          activeTools:
+            PALETTE_COMPONENTS.length +
+            (adminConfig.customTools?.length || 0) -
+            (adminConfig.disabledTools?.length || 0),
           installedLibs: installedLibs.length,
           canvasParts: canvasComponents.length,
           wires: wires.length,
         }}
+        usersList={realtimeStats.usersList}
         onClearAllStorage={() => {
           localStorage.clear();
           showToast('সব সেভ করা ডেটা মুছে ফেলা হয়েছে');

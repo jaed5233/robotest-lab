@@ -491,13 +491,15 @@ const MINIMUM_TYPES = new Set([
 
 const CATEGORIES = ['All', 'Minimum', 'Basic', 'Output', 'Input', 'Sensors', 'Power'];
 
-export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
+export default function ComponentPalette({ onQuickAdd, disabledTools = [], customTools = [] }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
 
+  const allTools = useMemo(() => [...PALETTE_COMPONENTS, ...customTools], [customTools]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return PALETTE_COMPONENTS.filter((c) => {
+    return allTools.filter((c) => {
       if (disabledTools.includes(c.type)) return false;
       const catOk =
         category === 'All' ||
@@ -506,12 +508,12 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
       if (!q) return true;
       return (
         c.label.toLowerCase().includes(q) ||
-        c.sublabel.toLowerCase().includes(q) ||
+        (c.sublabel || '').toLowerCase().includes(q) ||
         c.type.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q)
+        (c.category || '').toLowerCase().includes(q)
       );
     });
-  }, [query, category, disabledTools]);
+  }, [allTools, query, category, disabledTools]);
 
   const handleDragStart = (e, comp) => {
     e.dataTransfer.setData('application/json', JSON.stringify(comp));
@@ -527,7 +529,7 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [] }) {
             Tools &amp; Parts
           </h3>
           <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-700/50 px-1.5 py-0.5 rounded">
-            {PALETTE_COMPONENTS.length} Tools
+            {allTools.length} Tools
           </span>
         </div>
 

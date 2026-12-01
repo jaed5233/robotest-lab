@@ -55,8 +55,8 @@ const BB = {
 const WIRE_PALETTE = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#f97316'];
 
 // ── COORDINATE HELPERS ────────────────────────────────────────────────────────
-function getArduinoPinCoords(board) {
-  const spec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+function getArduinoPinCoords(board, customBoardSpec = null) {
+  const spec = customBoardSpec || BOARD_SPECS[board] || BOARD_SPECS.uno;
   const map = {};
   const topCount = spec.topPins.length;
   const botCount = spec.bottomPins.length;
@@ -507,6 +507,18 @@ function CanvasComponent({
             <line x1="14" y1="24" x2="26" y2="24" stroke={color} strokeWidth="1.5" />
           </>
         )}
+
+        {comp.isCustom && (
+          <>
+            <rect x="4" y="4" width="52" height="30" rx="5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="2" />
+            <text x="30" y="21" textAnchor="middle" fill="#f8fafc" fontSize="7" fontFamily="monospace" fontWeight="bold">
+              {(comp.label || comp.type).slice(0, 9)}
+            </text>
+            {(comp.pins || []).map((p) => (
+              <line key={p.id} x1={p.dx} y1="34" x2={p.dx} y2={p.dy} stroke="#94a3b8" strokeWidth="2" />
+            ))}
+          </>
+        )}
       </g>
 
       {/* Status badge if wired to an Arduino pin */}
@@ -714,6 +726,7 @@ function Breadboard({ holeCoords, hoveredHole, onHoverHole, onHoleClick, activeC
 // ── MAIN WORKSPACE ───────────────────────────────────────────────────────────
 export default function CircuitWorkspace({
   board,
+  customBoardSpec = null,
   placedComponents,
   wires,
   onWiresChange,
@@ -741,7 +754,7 @@ export default function CircuitWorkspace({
   const [showPinLabels, setShowPinLabels] = useState(true);
   const [zoomedDisplayId, setZoomedDisplayId] = useState(null);
 
-  const ardPinCoords = useMemo(() => getArduinoPinCoords(board), [board]);
+  const ardPinCoords = useMemo(() => getArduinoPinCoords(board, customBoardSpec), [board, customBoardSpec]);
   const bbHoleCoords = useMemo(() => getBreadboardHoleCoords(), []);
 
   // Build dynamic map of all nodeId -> { x, y }
@@ -1107,6 +1120,7 @@ export default function CircuitWorkspace({
         {/* Realistic Board View on Workbench */}
         <RealBoardSVG
           board={board}
+          customSpec={customBoardSpec}
           pos={ARD_POS}
           simState={simState}
           pinCoords={ardPinCoords}

@@ -255,3 +255,50 @@ export function subscribeRealtimeUserStats(callback) {
     unsubPresence();
   };
 }
+
+/**
+ * Allows an Admin to manually create a new Firebase Auth user (with student or admin role)
+ * using a secondary Firebase App instance so the Admin stays signed in!
+ */
+export async function adminCreateUserAccount({ name, email, password, role = 'student' }) {
+  if (!db || !isFirebaseConfigured()) {
+    throw new Error('Firebase কনফিগার করা নেই।');
+  }
+  const cleanEmail = email.trim();
+  const cleanName = name.trim() || cleanEmail.split('@')[0];
+  if (!cleanEmail || !password || password.length < 6) {
+    throw new Error('সঠিক ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+  }
+
+  let secondaryApp;
+  try {
+    secondaryApp = initializeApp(firebaseConfig, `admin-creator-${Date.now()}`);
+    const secondaryAuth = getAuth(secondaryApp);
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, password);
+    await updateProfile(cred.user, { displayName: cleanName });
+    // Save user doc using primary (Admin-authenticated) Firestore instance
+    await setDoc(doc(db, 'users', cred.user.uid), {
+      name: cleanName,
+      email: cred.user.email,
+      role: role === 'admin' ? 'admin' : 'student',
+      createdAt: serverTimestamp(),
+      createdByAdmin: true,
+      settings: {},
+    });
+    await signOut(secondaryAuth);
+    return { uid: cred.user.uid, name: cleanName, email: cred.user.email, role };
+  } finally {
+    if (secondaryApp) {
+      import('firebase/app').then(({ deleteApp }) => deleteApp(secondaryApp).catch(() => {}));
+    }
+  }
+}
+
+export async function adminUpdateUserRole(uid, nextRole) {
+  if (!db || !uid) return;
+  await setDoc(
+    doc(db, 'users', uid),
+    { role: nextRole === 'admin' ? 'admin' : 'student', updatedAt: serverTimestamp() },
+    { merge: true }
+  );
+}
