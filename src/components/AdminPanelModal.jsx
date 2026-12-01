@@ -27,7 +27,7 @@ export const DEFAULT_ADMIN_CONFIG = {
   footerText: 'RoboTest Lab v2.0 • React + Vite + Tailwind CSS • All in One Tech',
   adminPin: '', // empty = no lock; user can set a PIN
   features: {
-    requireLogin: true,
+    requireLogin: false,
     allowGuest: true,
     showWorkbench: true,
     showCodeMode: true,

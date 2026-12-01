@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LayoutDashboard } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -46,6 +46,7 @@ export default function App() {
   const [mainMode, setMainMode] = useState('dashboard'); // 'dashboard' | 'workbench' | 'code'
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [showLoginView, setShowLoginView] = useState(false);
   const [currentUser, setCurrentUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('rtl_user')) || null; }
     catch { return null; }
@@ -213,6 +214,7 @@ export default function App() {
     const unsub = subscribeFirebaseAuth((fbUser) => {
       if (fbUser) {
         setCurrentUser(fbUser);
+        setShowLoginView(false);
         if (fbUser.savedSettings) {
           const s = fbUser.savedSettings;
           if (s.board) setBoard(s.board);
@@ -469,6 +471,7 @@ export default function App() {
 
   const handleLoginSuccess = (user) => {
     setCurrentUser(user);
+    setShowLoginView(false);
     localStorage.setItem('rtl_user', JSON.stringify(user));
     showToast(`স্বাগতম, ${user.name}!`);
   };
@@ -487,13 +490,14 @@ export default function App() {
 
   const boardSpec = customBoardSpec || BOARD_SPECS[board] || BOARD_SPECS.uno;
 
-  if (adminConfig.features.requireLogin && !currentUser) {
+  if (showLoginView || (adminConfig.features.requireLogin && !currentUser)) {
     return (
       <LoginPage
         siteTitle={adminConfig.siteTitle}
         siteSubtitle={adminConfig.siteSubtitle}
         allowGuest={adminConfig.features.allowGuest}
         onGuestLogin={handleLoginSuccess}
+        onBack={showLoginView && !adminConfig.features.requireLogin ? () => setShowLoginView(false) : null}
       />
     );
   }
@@ -629,7 +633,7 @@ export default function App() {
                 </button>
               )}
 
-              {(!adminConfig.features.requireLogin || currentUser?.role === 'admin') && (
+              {currentUser?.role === 'admin' && (
                 <button
                   type="button"
                   onClick={() => setAdminOpen(true)}
@@ -641,7 +645,7 @@ export default function App() {
                 </button>
               )}
 
-              {currentUser && (
+              {currentUser ? (
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -650,6 +654,16 @@ export default function App() {
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   {currentUser.name}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowLoginView(true)}
+                  title="লগইন / অ্যাকাউন্ট"
+                  className="inline-flex items-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Login
                 </button>
               )}
             </div>

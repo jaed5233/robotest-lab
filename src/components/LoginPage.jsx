@@ -39,7 +39,7 @@ function formatAuthError(err) {
   return err?.message || 'লগইন করতে সমস্যা হয়েছে।';
 }
 
-export default function LoginPage({ siteTitle, siteSubtitle, allowGuest = true, onGuestLogin }) {
+export default function LoginPage({ siteTitle, siteSubtitle, allowGuest = true, onGuestLogin, onBack }) {
   const fbReady = isFirebaseConfigured();
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [name, setName] = useState('');
@@ -277,18 +277,22 @@ export default function LoginPage({ siteTitle, siteSubtitle, allowGuest = true, 
           {allowGuest && (
             <button
               type="button"
-              onClick={() =>
-                onGuestLogin?.({
-                  uid: null,
-                  username: 'guest',
-                  name: 'Guest',
-                  email: '',
-                  role: 'guest',
-                })
-              }
+              onClick={() => {
+                if (onBack) {
+                  onBack();
+                } else {
+                  onGuestLogin?.({
+                    uid: null,
+                    username: 'guest',
+                    name: 'Guest',
+                    email: '',
+                    role: 'guest',
+                  });
+                }
+              }}
               className="w-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium py-2 rounded-lg border border-slate-700 transition cursor-pointer"
             >
-              লগইন ছাড়াই প্রবেশ করুন (Guest Mode)
+              {onBack ? '← ওয়েবসাইটে ফিরে যান' : 'লগইন ছাড়াই প্রবেশ করুন (Guest Mode)'}
             </button>
           )}
         </form>
