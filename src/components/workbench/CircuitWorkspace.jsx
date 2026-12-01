@@ -508,14 +508,27 @@ function CanvasComponent({
           </>
         )}
 
-        {comp.isCustom && (
+        {(comp.isCustom || comp.isModule) && (
           <>
             <rect x="4" y="4" width="52" height="30" rx="5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="2" />
-            <text x="30" y="21" textAnchor="middle" fill="#f8fafc" fontSize="7" fontFamily="monospace" fontWeight="bold">
-              {(comp.label || comp.type).slice(0, 9)}
+            <text x="30" y="21" textAnchor="middle" fill="#f8fafc" fontSize="6.8" fontFamily="monospace" fontWeight="bold">
+              {(comp.label || comp.type).slice(0, 10)}
             </text>
             {(comp.pins || []).map((p) => (
               <line key={p.id} x1={p.dx} y1="34" x2={p.dx} y2={p.dy} stroke="#94a3b8" strokeWidth="2" />
+            ))}
+          </>
+        )}
+
+        {comp.isIC && (
+          <>
+            <rect x="4" y="8" width="52" height="24" rx="2.5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="1.8" />
+            <path d="M 4 15 A 5 5 0 0 1 4 25" fill="#334155" />
+            <text x="31" y="22" textAnchor="middle" fill="#f8fafc" fontSize="6.8" fontFamily="monospace" fontWeight="bold">
+              {comp.type.replace('IC ', '').slice(0, 8)}
+            </text>
+            {(comp.pins || []).map((p) => (
+              <line key={p.id} x1={p.dx} y1={p.dy < 20 ? 2 : 32} x2={p.dx} y2={p.dy < 20 ? 8 : 38} stroke="#cbd5e1" strokeWidth="2" />
             ))}
           </>
         )}

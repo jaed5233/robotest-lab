@@ -21,6 +21,7 @@ import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelMo
 import LoginPage from './components/LoginPage';
 import AdminDashboard from './components/AdminDashboard';
 import UserDashboard from './components/UserDashboard';
+import ICTesterModal from './components/ICTesterModal';
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 import {
   isFirebaseConfigured,
@@ -46,6 +47,7 @@ export default function App() {
   const [mainMode, setMainMode] = useState('dashboard'); // 'dashboard' | 'workbench' | 'code'
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [icTesterOpen, setIcTesterOpen] = useState(false);
   const [showLoginView, setShowLoginView] = useState(false);
   const [guestSeconds, setGuestSeconds] = useState(() => Number(sessionStorage.getItem('rtl_guest_sec') || 0));
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -621,6 +623,16 @@ export default function App() {
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => setIcTesterOpen(true)}
+                className="inline-flex items-center gap-1 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-cyan-600/50 transition cursor-pointer"
+                title="ডিজিটাল ও অ্যানালগ IC টেস্টার"
+              >
+                <Cpu className="w-3.5 h-3.5 text-cyan-300" />
+                IC Tester
+              </button>
+
               {adminConfig.features.showReports && (
                 <button
                   type="button"
@@ -1045,6 +1057,8 @@ export default function App() {
         onRemoveLib={handleRemoveLib}
         onInsertInclude={handleInsertInclude}
       />
+
+      <ICTesterModal open={icTesterOpen} onClose={() => setIcTesterOpen(false)} />
 
       <AdminPanelModal
         open={adminOpen}

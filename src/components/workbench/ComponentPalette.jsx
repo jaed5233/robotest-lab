@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Plus } from 'lucide-react';
+import { EXTRA_COMPONENTS } from '../../engine/extraComponents';
 
-export const PALETTE_COMPONENTS = [
+const CORE_COMPONENTS = [
   {
     type: 'Resistor',
     label: 'Resistor',
@@ -290,6 +291,8 @@ export const PALETTE_COMPONENTS = [
   },
 ];
 
+export const PALETTE_COMPONENTS = [...CORE_COMPONENTS, ...EXTRA_COMPONENTS];
+
 function ComponentPreviewSVG({ type, color }) {
   const c = color;
   switch (type) {
@@ -473,7 +476,31 @@ function ComponentPreviewSVG({ type, color }) {
         </svg>
       );
     default:
-      return <div className="w-7 h-7 rounded-full border-2" style={{ borderColor: c }} />;
+      if (type.startsWith('IC ')) {
+        return (
+          <svg viewBox="0 0 54 30" width="46" height="24">
+            <rect x="6" y="6" width="42" height="18" rx="2" fill="#0f172a" stroke={c} strokeWidth="1.5" />
+            <path d="M 6 11 A 4 4 0 0 1 6 19" fill="#334155" />
+            {[12, 22, 32, 42].map((px) => (
+              <React.Fragment key={px}>
+                <line x1={px} y1="2" x2={px} y2="6" stroke="#cbd5e1" strokeWidth="1.5" />
+                <line x1={px} y1="24" x2={px} y2="28" stroke="#cbd5e1" strokeWidth="1.5" />
+              </React.Fragment>
+            ))}
+            <text x="27" y="18" textAnchor="middle" fill="#e2e8f0" fontSize="6.5" fontFamily="monospace" fontWeight="bold">
+              {type.replace('IC ', '').slice(0, 7)}
+            </text>
+          </svg>
+        );
+      }
+      return (
+        <svg viewBox="0 0 54 30" width="46" height="24">
+          <rect x="5" y="4" width="44" height="22" rx="4" fill="#0f172a" stroke={c} strokeWidth="1.6" />
+          <circle cx="14" cy="15" r="3.5" fill={c} opacity="0.7" />
+          <line x1="22" y1="12" x2="43" y2="12" stroke="#94a3b8" strokeWidth="1.5" />
+          <line x1="22" y1="18" x2="38" y2="18" stroke="#64748b" strokeWidth="1.5" />
+        </svg>
+      );
   }
 }
 
@@ -489,7 +516,7 @@ const MINIMUM_TYPES = new Set([
   'GND',
 ]);
 
-const CATEGORIES = ['All', 'Minimum', 'Basic', 'Output', 'Input', 'Sensors', 'Power'];
+const CATEGORIES = ['All', 'Minimum', 'Digital IC', 'Analog IC', 'Sensors', 'Output', 'Input', 'Basic', 'Power'];
 
 export default function ComponentPalette({ onQuickAdd, disabledTools = [], customTools = [] }) {
   const [query, setQuery] = useState('');
