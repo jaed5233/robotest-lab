@@ -161,6 +161,7 @@ function CanvasComponent({
   comp,
   selected,
   simState,
+  serialLogs,
   status,
   wireMode,
   showPinLabels,
@@ -175,12 +176,19 @@ function CanvasComponent({
   const ledColor = comp.props?.color || comp.defaultProps?.color || color || '#ef4444';
   const linkedPin = status?.linkedPin;
 
+  const pinLevel = (p) => {
+    if (p === null || p === undefined) return 0;
+    const pwm = simState?.pwmOut?.[p];
+    if (pwm !== undefined && pwm > 0) return Math.min(255, pwm);
+    return simState?.digitalOut?.[p] ? 255 : 0;
+  };
+
   const isLedActive =
     type === 'LED' &&
     linkedPin !== null &&
     linkedPin !== undefined &&
     status?.hasGnd &&
-    (Boolean(simState?.digitalOut?.[linkedPin]) || (simState?.pwmOut?.[linkedPin] || 0) > 0);
+    pinLevel(linkedPin) > 0;
 
   const isBuzzerActive =
     type === 'Buzzer' &&
@@ -199,6 +207,50 @@ function CanvasComponent({
     type === 'Servo Motor' && linkedPin !== null && linkedPin !== undefined
       ? simState?.servoAngles?.[linkedPin] ?? 90
       : 90;
+
+  // RGB LED live mixed color
+  const rgbR = type === 'RGB LED' ? pinLevel(status?.rPin) : 0;
+  const rgbG = type === 'RGB LED' ? pinLevel(status?.gPin) : 0;
+  const rgbB = type === 'RGB LED' ? pinLevel(status?.bPin) : 0;
+  const isRgbActive = type === 'RGB LED' && (rgbR + rgbG + rgbB > 0) && (status?.hasGnd || true);
+  const rgbHex = `rgb(${rgbR}, ${rgbG}, ${rgbB})`;
+
+  // DC Motor live spin state & direction
+  const motorPosLvl = type === 'DC Motor' ? pinLevel(status?.posPin) : 0;
+  const motorNegLvl = type === 'DC Motor' ? pinLevel(status?.negPin) : 0;
+  const motorDirectPower = type === 'DC Motor' && Boolean(simState?.running && status?.has5V && status?.hasGnd);
+  const motorDir =
+    motorPosLvl > 0 && motorNegLvl === 0
+      ? 1
+      : motorNegLvl > 0 && motorPosLvl === 0
+      ? -1
+      : motorDirectPower
+      ? 1
+      : 0;
+  const motorSpeedDur = motorDir !== 0 ? `${Math.max(0.28, 1.1 - (Math.max(motorPosLvl, motorNegLvl, 180) / 255) * 0.75).toFixed(2)}s` : '0s';
+
+  // Relay live energized state
+  const isRelayOn =
+    type === 'Relay Module' &&
+    linkedPin !== null &&
+    linkedPin !== undefined &&
+    pinLevel(linkedPin) > 0;
+
+  // OLED 0.96 I2C live screen state
+  const isOledOn =
+    type === 'OLED 0.96 I2C' &&
+    Boolean(simState?.running) &&
+    (status?.has5V || status?.linkedPin !== null);
+  const oledLastLog =
+    type === 'OLED 0.96 I2C' && Array.isArray(serialLogs) && serialLogs.length > 0
+      ? String(serialLogs[serialLogs.length - 1]?.text || serialLogs[serialLogs.length - 1] || '').slice(0, 10)
+      : 'READY';
+
+  // 8x8 LED Matrix live state
+  const isMatrixOn =
+    type === 'LED Matrix 8x8' &&
+    Boolean(simState?.running) &&
+    (pinLevel(status?.dinPin) > 0 || pinLevel(status?.clkPin) > 0 || (status?.has5V && status?.hasGnd));
 
   const pins = getComponentPins(comp);
 
@@ -396,16 +448,30 @@ function CanvasComponent({
         )}
 
         {type === 'RGB LED' && (
-          <>
-            <circle cx="30" cy="18" r="13" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1.8" />
-            <circle cx="24" cy="16" r="4" fill="#ef4444" />
-            <circle cx="36" cy="16" r="4" fill="#22c55e" />
-            <circle cx="30" cy="23" r="4" fill="#3b82f6" />
+          <g style={isRgbActive ? { filter: `drop-shadow(0 0 11px ${rgbHex})` } : undefined}>
+            <circle
+              cx="30"
+              cy="18"
+              r="13"
+              fill={isRgbActive ? rgbHex : '#1e293b'}
+              fillOpacity={isRgbActive ? 0.92 : 0.85}
+              stroke={isRgbActive ? '#ffffff' : '#cbd5e1'}
+              strokeWidth="1.8"
+            />
+            <circle cx="24" cy="16" r="3.6" fill="#ef4444" opacity={rgbR > 0 ? 1 : 0.35} />
+            <circle cx="36" cy="16" r="3.6" fill="#22c55e" opacity={rgbG > 0 ? 1 : 0.35} />
+            <circle cx="30" cy="23" r="3.6" fill="#3b82f6" opacity={rgbB > 0 ? 1 : 0.35} />
+            {isRgbActive && (
+              <>
+                <line x1="40" y1="6" x2="46" y2="1" stroke={rgbHex} strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="20" y1="6" x2="14" y2="1" stroke={rgbHex} strokeWidth="1.8" strokeLinecap="round" />
+              </>
+            )}
             <line x1="8" y1="30" x2="8" y2="40" stroke="#ef4444" strokeWidth="2" />
             <line x1="22" y1="30" x2="22" y2="40" stroke="#64748b" strokeWidth="2" />
             <line x1="38" y1="30" x2="38" y2="40" stroke="#22c55e" strokeWidth="2" />
             <line x1="52" y1="30" x2="52" y2="40" stroke="#3b82f6" strokeWidth="2" />
-          </>
+          </g>
         )}
 
         {type === 'Slide Switch' && (
@@ -438,23 +504,66 @@ function CanvasComponent({
         )}
 
         {type === 'DC Motor' && (
-          <>
-            <circle cx="30" cy="18" r="14" fill="#0f172a" stroke={color} strokeWidth="2" />
-            <text x="30" y="22" textAnchor="middle" fill={color} fontSize="11" fontWeight="bold">M</text>
+          <g style={motorDir !== 0 ? { filter: 'drop-shadow(0 0 8px rgba(14,165,233,0.7))' } : undefined}>
+            <circle cx="30" cy="18" r="14" fill="#0f172a" stroke={motorDir !== 0 ? '#38bdf8' : color} strokeWidth="2" />
+            {/* Spinning rotor blades */}
+            <g>
+              <line x1="30" y1="7" x2="30" y2="29" stroke={motorDir !== 0 ? '#38bdf8' : '#475569'} strokeWidth="2" strokeLinecap="round" />
+              <line x1="19" y1="18" x2="41" y2="18" stroke={motorDir !== 0 ? '#38bdf8' : '#475569'} strokeWidth="2" strokeLinecap="round" />
+              {motorDir !== 0 && (
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from={motorDir > 0 ? '0 30 18' : '360 30 18'}
+                  to={motorDir > 0 ? '360 30 18' : '0 30 18'}
+                  dur={motorSpeedDur}
+                  repeatCount="indefinite"
+                />
+              )}
+            </g>
+            <circle cx="30" cy="18" r="5" fill="#1e293b" stroke={motorDir !== 0 ? '#fbbf24' : '#64748b'} strokeWidth="1.5" />
+            <text x="30" y="21" textAnchor="middle" fill={motorDir !== 0 ? '#fef08a' : color} fontSize="7" fontWeight="bold">
+              M
+            </text>
+            {motorDir !== 0 && (
+              <text x="30" y="2" textAnchor="middle" fill="#38bdf8" fontSize="6.5" fontFamily="monospace" fontWeight="bold">
+                {motorDir > 0 ? '↻ FWD' : '↺ REV'}
+              </text>
+            )}
             <line x1="10" y1="30" x2="10" y2="40" stroke="#ef4444" strokeWidth="2" />
             <line x1="50" y1="30" x2="50" y2="40" stroke="#64748b" strokeWidth="2" />
-          </>
+          </g>
         )}
 
         {type === 'Relay Module' && (
-          <>
-            <rect x="4" y="4" width="52" height="30" rx="4" fill="#1e3a8a" stroke="#60a5fa" strokeWidth="1.5" />
-            <text x="30" y="21" textAnchor="middle" fill="#fff" fontSize="8" fontFamily="monospace" fontWeight="bold">RELAY 5V</text>
+          <g style={isRelayOn ? { filter: 'drop-shadow(0 0 8px rgba(34,197,94,0.65))' } : undefined}>
+            <rect
+              x="4"
+              y="4"
+              width="52"
+              height="30"
+              rx="4"
+              fill={isRelayOn ? '#1d4ed8' : '#1e3a8a'}
+              stroke={isRelayOn ? '#4ade80' : '#60a5fa'}
+              strokeWidth="1.6"
+            />
+            {/* Status LED */}
+            <circle cx="11" cy="11" r="2.6" fill={isRelayOn ? '#4ade80' : '#334155'} />
+            {/* Animated internal switch contact */}
+            <line x1="18" y1="12" x2="27" y2={isRelayOn ? '8' : '15'} stroke={isRelayOn ? '#fef08a' : '#94a3b8'} strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="29" cy="8" r="1.5" fill={isRelayOn ? '#4ade80' : '#64748b'} />
+            <circle cx="29" cy="15" r="1.5" fill={!isRelayOn ? '#fbbf24' : '#64748b'} />
+            <text x="43" y="13" textAnchor="middle" fill={isRelayOn ? '#86efac' : '#cbd5e1'} fontSize="6.5" fontFamily="monospace" fontWeight="bold">
+              {isRelayOn ? 'ON' : 'OFF'}
+            </text>
+            <text x="30" y="27" textAnchor="middle" fill="#fff" fontSize="7" fontFamily="monospace" fontWeight="bold">
+              RELAY 5V
+            </text>
             <line x1="8" y1="34" x2="8" y2="40" stroke="#ef4444" strokeWidth="2" />
             <line x1="24" y1="34" x2="24" y2="40" stroke="#fbbf24" strokeWidth="2" />
             <line x1="40" y1="34" x2="40" y2="40" stroke="#64748b" strokeWidth="2" />
             <line x1="54" y1="34" x2="54" y2="40" stroke="#22c55e" strokeWidth="2" />
-          </>
+          </g>
         )}
 
         {type === 'DHT11 Sensor' && (
@@ -523,7 +632,57 @@ function CanvasComponent({
           </>
         )}
 
-        {(comp.isCustom || comp.isModule) && (
+        {type === 'OLED 0.96 I2C' && (
+          <g style={isOledOn ? { filter: 'drop-shadow(0 0 8px rgba(34,211,238,0.6))' } : undefined}>
+            <rect x="2" y="2" width="56" height="33" rx="4" fill="#0f172a" stroke="#22d3ee" strokeWidth="1.6" />
+            <rect x="6" y="6" width="48" height="24" rx="2" fill="#020617" stroke="#1e293b" strokeWidth="1" />
+            {/* Dual-color OLED top yellow bar */}
+            <text x="30" y="13" textAnchor="middle" fill={isOledOn ? '#facc15' : '#475569'} fontSize="5.5" fontFamily="monospace" fontWeight="bold">
+              {isOledOn ? 'OLED 128x64' : 'OLED 0.96"'}
+            </text>
+            <text x="30" y="24" textAnchor="middle" fill={isOledOn ? '#22d3ee' : '#334155'} fontSize="6" fontFamily="monospace" fontWeight="bold">
+              {isOledOn ? oledLastLog : 'OFF'}
+            </text>
+            {(comp.pins || []).map((p) => (
+              <line key={p.id} x1={p.dx} y1="35" x2={p.dx} y2={p.dy} stroke="#94a3b8" strokeWidth="2" />
+            ))}
+          </g>
+        )}
+
+        {type === 'LED Matrix 8x8' && (
+          <g style={isMatrixOn ? { filter: 'drop-shadow(0 0 8px rgba(239,68,68,0.65))' } : undefined}>
+            <rect x="4" y="2" width="52" height="33" rx="3" fill="#0f172a" stroke="#ef4444" strokeWidth="1.5" />
+            {/* 8x8 mini dot matrix grid */}
+            {Array.from({ length: 64 }).map((_, idx) => {
+              const r = Math.floor(idx / 8);
+              const c = idx % 8;
+              // Heart/smile pattern lit when active
+              const heartPixels = new Set([
+                9, 10, 13, 14,
+                16, 17, 18, 19, 20, 21, 22, 23,
+                24, 25, 26, 27, 28, 29, 30, 31,
+                33, 34, 35, 36, 37, 38,
+                42, 43, 44, 45,
+                51, 52,
+              ]);
+              const lit = isMatrixOn && heartPixels.has(idx);
+              return (
+                <circle
+                  key={idx}
+                  cx={11 + c * 5.4}
+                  cy={6.5 + r * 3.4}
+                  r="1.35"
+                  fill={lit ? '#ff3b3b' : '#291518'}
+                />
+              );
+            })}
+            {(comp.pins || []).map((p) => (
+              <line key={p.id} x1={p.dx} y1="35" x2={p.dx} y2={p.dy} stroke="#94a3b8" strokeWidth="2" />
+            ))}
+          </g>
+        )}
+
+        {(comp.isCustom || (comp.isModule && type !== 'OLED 0.96 I2C' && type !== 'LED Matrix 8x8')) && (
           <>
             <rect x="4" y="4" width="52" height="30" rx="5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="2" />
             <text x="30" y="21" textAnchor="middle" fill="#f8fafc" fontSize="6.8" fontFamily="monospace" fontWeight="bold">
@@ -1387,6 +1546,7 @@ export default function CircuitWorkspace({
             comp={comp}
             selected={selectedId === comp.id}
             simState={simState}
+            serialLogs={serialLogs}
             status={componentStatus?.[comp.id]}
             wireMode={Boolean(wireStart)}
             showPinLabels={showPinLabels}

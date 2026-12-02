@@ -288,8 +288,100 @@ export function solveWorkbenchCircuit(canvasComponents, wires, board = 'uno', pi
           powerVoltage: vcc.has33V && !vcc.has5V ? '3.3V' : '5V',
         });
       }
+    } else if (comp.type === 'RGB LED') {
+      const rT = traceTerminal(`comp-${comp.id}-r`);
+      const gT = traceTerminal(`comp-${comp.id}-g`);
+      const bT = traceTerminal(`comp-${comp.id}-b`);
+      const gndT = traceTerminal(`comp-${comp.id}-gnd`);
+      const rPin = rT.arduinoPins[0] || null;
+      const gPin = gT.arduinoPins[0] || null;
+      const bPin = bT.arduinoPins[0] || null;
+      const primary = rPin || gPin || bPin;
+      componentStatus[comp.id] = {
+        linkedPin: primary ? primary.num : null,
+        pinLabel: primary ? primary.label : null,
+        rPin: rPin ? rPin.num : null,
+        gPin: gPin ? gPin.num : null,
+        bPin: bPin ? bPin.num : null,
+        hasGnd: gndT.hasGnd || rT.hasGnd || gT.hasGnd || bT.hasGnd,
+      };
+    } else if (comp.type === 'DC Motor') {
+      const posT = traceTerminal(`comp-${comp.id}-+`);
+      const negT = traceTerminal(`comp-${comp.id}--`);
+      const posPin = posT.arduinoPins[0] || null;
+      const negPin = negT.arduinoPins[0] || null;
+      const primary = posPin || negPin;
+      componentStatus[comp.id] = {
+        linkedPin: primary ? primary.num : null,
+        pinLabel: primary ? primary.label : null,
+        posPin: posPin ? posPin.num : null,
+        negPin: negPin ? negPin.num : null,
+        has5V: posT.has5V || negT.has5V,
+        hasGnd: negT.hasGnd || posT.hasGnd,
+      };
+    } else if (comp.type === 'Relay Module') {
+      const inT = traceTerminal(`comp-${comp.id}-in`);
+      const vccT = traceTerminal(`comp-${comp.id}-vcc`);
+      const gndT = traceTerminal(`comp-${comp.id}-gnd`);
+      const inPin = inT.arduinoPins[0] || null;
+      componentStatus[comp.id] = {
+        linkedPin: inPin ? inPin.num : null,
+        pinLabel: inPin ? inPin.label : null,
+        has5V: vccT.has5V || vccT.has33V,
+        hasGnd: gndT.hasGnd,
+      };
+    } else if (comp.type === 'OLED 0.96 I2C') {
+      const vccT = traceTerminal(`comp-${comp.id}-vcc`);
+      const gndT = traceTerminal(`comp-${comp.id}-gnd`);
+      const sdaT = traceTerminal(`comp-${comp.id}-sda`);
+      const sclT = traceTerminal(`comp-${comp.id}-scl`);
+      const sdaPin = sdaT.arduinoPins[0] || null;
+      const sclPin = sclT.arduinoPins[0] || null;
+      componentStatus[comp.id] = {
+        linkedPin: sdaPin ? sdaPin.num : sclPin ? sclPin.num : null,
+        pinLabel: sdaPin ? sdaPin.label : sclPin ? sclPin.label : null,
+        has5V: vccT.has5V || vccT.has33V,
+        hasGnd: gndT.hasGnd,
+      };
+    } else if (comp.type === 'LED Matrix 8x8') {
+      const vccT = traceTerminal(`comp-${comp.id}-vcc`);
+      const gndT = traceTerminal(`comp-${comp.id}-gnd`);
+      const dinT = traceTerminal(`comp-${comp.id}-din`);
+      const clkT = traceTerminal(`comp-${comp.id}-clk`);
+      const dinPin = dinT.arduinoPins[0] || null;
+      const clkPin = clkT.arduinoPins[0] || null;
+      componentStatus[comp.id] = {
+        linkedPin: dinPin ? dinPin.num : clkPin ? clkPin.num : null,
+        pinLabel: dinPin ? dinPin.label : clkPin ? clkPin.label : null,
+        dinPin: dinPin ? dinPin.num : null,
+        clkPin: clkPin ? clkPin.num : null,
+        has5V: vccT.has5V || vccT.has33V,
+        hasGnd: gndT.hasGnd,
+      };
     }
   }
 
-  return { resolvedList, componentStatus };
+  // Helper for Virtual Multimeter Continuity Test
+  const areNodesConnected = (nodeA, nodeB) => {
+    const startBus = getElectricalBus(nodeA);
+    const targetBus = getElectricalBus(nodeB);
+    if (!startBus || !targetBus) return { connected: false, resistanceOhm: null };
+    if (startBus === targetBus) return { connected: true, resistanceOhm: 0 };
+    const visited = new Set([startBus]);
+    const queue = [{ bus: startBus, ohm: 0 }];
+    while (queue.length > 0) {
+      const { bus, ohm } = queue.shift();
+      for (const edge of adj.get(bus) || []) {
+        const nextOhm = ohm + (edge.kind === 'resistor' ? 220 : 0);
+        if (edge.node === targetBus) return { connected: true, resistanceOhm: nextOhm };
+        if (!visited.has(edge.node)) {
+          visited.add(edge.node);
+          queue.push({ bus: edge.node, ohm: nextOhm });
+        }
+      }
+    }
+    return { connected: false, resistanceOhm: null };
+  };
+
+  return { resolvedList, componentStatus, areNodesConnected };
 }

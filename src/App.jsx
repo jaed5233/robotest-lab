@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -22,6 +22,7 @@ import AdminDashboard from './components/AdminDashboard';
 import UserDashboard from './components/UserDashboard';
 const LibraryManagerModal = lazy(() => import('./components/LibraryManagerModal'));
 const ICTesterModal = lazy(() => import('./components/ICTesterModal'));
+const MultimeterModal = lazy(() => import('./components/MultimeterModal'));
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 import {
   isFirebaseConfigured,
@@ -48,6 +49,7 @@ export default function App() {
   const [libModalOpen, setLibModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [icTesterOpen, setIcTesterOpen] = useState(false);
+  const [multimeterOpen, setMultimeterOpen] = useState(false);
   const [showLoginView, setShowLoginView] = useState(false);
   const [guestSeconds, setGuestSeconds] = useState(() => Number(sessionStorage.getItem('rtl_guest_sec') || 0));
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -675,6 +677,16 @@ export default function App() {
                 IC Tester
               </button>
 
+              <button
+                type="button"
+                onClick={() => setMultimeterOpen(true)}
+                className="inline-flex items-center gap-1 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-600/50 transition cursor-pointer"
+                title="Virtual Multimeter & Mini Oscilloscope"
+              >
+                <Gauge className="w-3.5 h-3.5 text-emerald-300" />
+                Multimeter
+              </button>
+
               {adminConfig.features.showReports && (
                 <button
                   type="button"
@@ -1109,6 +1121,16 @@ export default function App() {
           />
         )}
         {icTesterOpen && <ICTesterModal open={icTesterOpen} onClose={() => setIcTesterOpen(false)} />}
+        {multimeterOpen && (
+          <MultimeterModal
+            open={multimeterOpen}
+            onClose={() => setMultimeterOpen(false)}
+            board={board}
+            customBoardSpec={customBoardSpec}
+            simState={simState}
+            areNodesConnected={workbenchNetlist.areNodesConnected}
+          />
+        )}
       </Suspense>
 
       <AdminPanelModal
