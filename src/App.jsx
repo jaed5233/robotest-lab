@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge, FolderKanban, Globe } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -23,6 +23,15 @@ import UserDashboard from './components/UserDashboard';
 const LibraryManagerModal = lazy(() => import('./components/LibraryManagerModal'));
 const ICTesterModal = lazy(() => import('./components/ICTesterModal'));
 const MultimeterModal = lazy(() => import('./components/MultimeterModal'));
+const MyProjectsModal = lazy(() => import('./components/MyProjectsModal'));
+
+function decodeSharedProject(str) {
+  let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  const bin = atob(b64);
+  const pct = Array.from(bin).map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return JSON.parse(decodeURIComponent(pct));
+}
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 import {
   isFirebaseConfigured,
@@ -50,6 +59,16 @@ export default function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [icTesterOpen, setIcTesterOpen] = useState(false);
   const [multimeterOpen, setMultimeterOpen] = useState(false);
+  const [myProjectsOpen, setMyProjectsOpen] = useState(false);
+  const [lang, setLang] = useState(() => localStorage.getItem('rtl_lang') || 'bn');
+  const [savedProjects, setSavedProjects] = useState(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem('rtl_saved_projects'));
+      return Array.isArray(s) ? s : [];
+    } catch {
+      return [];
+    }
+  });
   const [showLoginView, setShowLoginView] = useState(false);
   const [guestSeconds, setGuestSeconds] = useState(() => Number(sessionStorage.getItem('rtl_guest_sec') || 0));
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -183,6 +202,54 @@ export default function App() {
     setWires((prev) => prev.filter((w) => !w.fromNode.startsWith(`comp-${id}-`) && !w.toNode.startsWith(`comp-${id}-`)));
   };
   const [selectedReadyId, setSelectedReadyId] = useState(READY_PROJECTS[0].id);
+
+  // Persist language & saved projects
+  useEffect(() => {
+    localStorage.setItem('rtl_lang', lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('rtl_saved_projects', JSON.stringify(savedProjects));
+    } catch {}
+  }, [savedProjects]);
+
+  // Auto-load shared project from ?project= URL param
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const encoded = params.get('project');
+      if (!encoded) return;
+      const data = decodeSharedProject(encoded);
+      if (data.b) setBoard(data.b);
+      if (data.c) setCode(data.c);
+      if (Array.isArray(data.p)) setCanvasComponents(data.p);
+      if (Array.isArray(data.w)) setWires(data.w);
+      setMainMode('workbench');
+      // Clean URL without reload
+      window.history.replaceState({}, '', window.location.pathname);
+      setTimeout(() => showToast('🔗 শেয়ার করা প্রজেক্ট সফলভাবে লোড হয়েছে!'), 400);
+    } catch {}
+  }, []);
+
+  const handleSaveUserProject = (proj) => {
+    setSavedProjects((prev) => [proj, ...prev]);
+    showToast(lang === 'en' ? `Saved "${proj.name}"` : `"${proj.name}" সেভ করা হয়েছে!`);
+  };
+
+  const handleLoadUserProject = (proj) => {
+    if (proj.board) setBoard(proj.board);
+    if (proj.code) setCode(proj.code);
+    if (Array.isArray(proj.components)) setCanvasComponents(proj.components);
+    if (Array.isArray(proj.wires)) setWires(proj.wires);
+    setMainMode('workbench');
+    showToast(lang === 'en' ? `Loaded "${proj.name || 'Project'}"` : `"${proj.name || 'প্রজেক্ট'}" লোড হয়েছে!`);
+  };
+
+  const handleDeleteUserProject = (id) => {
+    setSavedProjects((prev) => prev.filter((p) => p.id !== id));
+  };
 
   const handleLoadReadyProject = (projId = selectedReadyId) => {
     const proj = visibleProjects.find((p) => p.id === projId) || READY_PROJECTS.find((p) => p.id === projId);
@@ -687,6 +754,26 @@ export default function App() {
                 Multimeter
               </button>
 
+              <button
+                type="button"
+                onClick={() => setMyProjectsOpen(true)}
+                className="inline-flex items-center gap-1 bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-amber-500/40 transition cursor-pointer"
+                title={lang === 'en' ? 'My Saved Projects & Share' : 'আমার সেভ করা প্রজেক্ট ও শেয়ার'}
+              >
+                <FolderKanban className="w-3.5 h-3.5 text-amber-300" />
+                {lang === 'en' ? `Projects (${savedProjects.length})` : `প্রজেক্ট (${savedProjects.length})`}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLang((l) => (l === 'bn' ? 'en' : 'bn'))}
+                className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
+                title="Switch Language (Bangla / English)"
+              >
+                <Globe className="w-3.5 h-3.5 text-sky-400" />
+                {lang === 'bn' ? 'BN' : 'EN'}
+              </button>
+
               {adminConfig.features.showReports && (
                 <button
                   type="button"
@@ -694,7 +781,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5 text-amber-300" />
-                  রিপোর্ট ({validation.score})
+                  {lang === 'en' ? `Report (${validation.score})` : `রিপোর্ট (${validation.score})`}
                 </button>
               )}
 
@@ -1129,6 +1216,22 @@ export default function App() {
             customBoardSpec={customBoardSpec}
             simState={simState}
             areNodesConnected={workbenchNetlist.areNodesConnected}
+          />
+        )}
+        {myProjectsOpen && (
+          <MyProjectsModal
+            open={myProjectsOpen}
+            onClose={() => setMyProjectsOpen(false)}
+            lang={lang}
+            savedProjects={savedProjects}
+            currentBoard={board}
+            currentCode={code}
+            currentComponents={canvasComponents}
+            currentWires={wires}
+            onSaveProject={handleSaveUserProject}
+            onLoadProject={handleLoadUserProject}
+            onDeleteProject={handleDeleteUserProject}
+            onImportProject={handleLoadUserProject}
           />
         )}
       </Suspense>
