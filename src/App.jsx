@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -16,12 +16,12 @@ import ComponentPalette, { PALETTE_COMPONENTS } from './components/workbench/Com
 import CircuitWorkspace from './components/workbench/CircuitWorkspace';
 import { solveWorkbenchCircuit } from './engine/netlist';
 import { READY_PROJECTS } from './engine/readyProjects';
-import LibraryManagerModal from './components/LibraryManagerModal';
 import AdminPanelModal, { DEFAULT_ADMIN_CONFIG } from './components/AdminPanelModal';
 import LoginPage from './components/LoginPage';
 import AdminDashboard from './components/AdminDashboard';
 import UserDashboard from './components/UserDashboard';
-import ICTesterModal from './components/ICTesterModal';
+const LibraryManagerModal = lazy(() => import('./components/LibraryManagerModal'));
+const ICTesterModal = lazy(() => import('./components/ICTesterModal'));
 import { BUILTIN_LIBRARIES, extractIncludesFromCode, resolveLibraryOnline } from './engine/libraries';
 import {
   isFirebaseConfigured,
@@ -112,7 +112,39 @@ export default function App() {
     }
   });
 
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
+  const pushHistory = () => {
+    setUndoStack((prev) => [...prev.slice(-24), { components: canvasComponents, wires }]);
+    setRedoStack([]);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prevSnap = undoStack[undoStack.length - 1];
+    setRedoStack((r) => [...r.slice(-24), { components: canvasComponents, wires }]);
+    setUndoStack((u) => u.slice(0, -1));
+    setCanvasComponents(prevSnap.components);
+    setWires(prevSnap.wires);
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const nextSnap = redoStack[redoStack.length - 1];
+    setUndoStack((u) => [...u.slice(-24), { components: canvasComponents, wires }]);
+    setRedoStack((r) => r.slice(0, -1));
+    setCanvasComponents(nextSnap.components);
+    setWires(nextSnap.wires);
+  };
+
+  const handleWiresChangeWithHistory = (nextWires) => {
+    pushHistory();
+    setWires(nextWires);
+  };
+
   const handleCanvasDrop = (comp, x, y) => {
+    pushHistory();
     setCanvasComponents((prev) => [
       ...prev,
       { ...comp, id: canvasIdRef.current++, x, y, rotation: 0, props: { ...(comp.defaultProps || {}) } },
@@ -125,17 +157,26 @@ export default function App() {
   const handleCanvasMove = (id, x, y) => {
     setCanvasComponents((prev) => prev.map((c) => (c.id === id ? { ...c, x, y } : c)));
   };
+  const handleCanvasMoveMany = (ids, dx, dy) => {
+    const idSet = new Set(ids);
+    setCanvasComponents((prev) =>
+      prev.map((c) => (idSet.has(c.id) ? { ...c, x: c.x + dx, y: c.y + dy } : c))
+    );
+  };
   const handleCanvasRotate = (id) => {
+    pushHistory();
     setCanvasComponents((prev) =>
       prev.map((c) => (c.id === id ? { ...c, rotation: ((c.rotation || 0) + 90) % 360 } : c))
     );
   };
   const handleCanvasUpdateProps = (id, patch) => {
+    pushHistory();
     setCanvasComponents((prev) =>
       prev.map((c) => (c.id === id ? { ...c, props: { ...(c.props || {}), ...patch } } : c))
     );
   };
   const handleCanvasDelete = (id) => {
+    pushHistory();
     setCanvasComponents((prev) => prev.filter((c) => c.id !== id));
     setWires((prev) => prev.filter((w) => !w.fromNode.startsWith(`comp-${id}-`) && !w.toNode.startsWith(`comp-${id}-`)));
   };
@@ -934,9 +975,14 @@ export default function App() {
               customBoardSpec={customBoardSpec}
               placedComponents={canvasComponents}
               wires={wires}
-              onWiresChange={setWires}
+              onWiresChange={handleWiresChangeWithHistory}
               onDrop={handleCanvasDrop}
               onMove={handleCanvasMove}
+              onMoveMany={handleCanvasMoveMany}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
               onRotate={handleCanvasRotate}
               onUpdateProps={handleCanvasUpdateProps}
               onDelete={handleCanvasDelete}
@@ -1049,18 +1095,21 @@ export default function App() {
         {adminConfig.footerText}
       </footer>
 
-      <LibraryManagerModal
-        open={libModalOpen}
-        onClose={() => setLibModalOpen(false)}
-        installedLibs={installedLibs}
-        autoInstallLibs={autoInstallLibs}
-        onToggleAutoInstall={setAutoInstallLibs}
-        onInstallLib={handleInstallLib}
-        onRemoveLib={handleRemoveLib}
-        onInsertInclude={handleInsertInclude}
-      />
-
-      <ICTesterModal open={icTesterOpen} onClose={() => setIcTesterOpen(false)} />
+      <Suspense fallback={null}>
+        {libModalOpen && (
+          <LibraryManagerModal
+            open={libModalOpen}
+            onClose={() => setLibModalOpen(false)}
+            installedLibs={installedLibs}
+            autoInstallLibs={autoInstallLibs}
+            onToggleAutoInstall={setAutoInstallLibs}
+            onInstallLib={handleInstallLib}
+            onRemoveLib={handleRemoveLib}
+            onInsertInclude={handleInsertInclude}
+          />
+        )}
+        {icTesterOpen && <ICTesterModal open={icTesterOpen} onClose={() => setIcTesterOpen(false)} />}
+      </Suspense>
 
       <AdminPanelModal
         open={adminOpen}

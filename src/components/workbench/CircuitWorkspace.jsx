@@ -1,5 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCw, Trash2, Zap, Tag, Maximize2, CornerDownRight, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import {
+  RotateCw,
+  Trash2,
+  Zap,
+  Tag,
+  Maximize2,
+  CornerDownRight,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Undo2,
+  Redo2,
+  Camera,
+  HelpCircle,
+} from 'lucide-react';
 import { BOARD_SPECS } from '../../engine/boards';
 import { getBreadboardGroupHoles } from '../../engine/netlist';
 import { PALETTE_COMPONENTS } from './ComponentPalette';
@@ -767,6 +781,11 @@ export default function CircuitWorkspace({
   onWiresChange,
   onDrop,
   onMove,
+  onMoveMany,
+  onUndo,
+  onRedo,
+  canUndo = false,
+  canRedo = false,
   onUpdateProps,
   onRotate,
   onDelete,
@@ -789,6 +808,7 @@ export default function CircuitWorkspace({
   const [wireColor, setWireColor] = useState(WIRE_PALETTE[0]);
   const [showPinLabels, setShowPinLabels] = useState(true);
   const [zoomedDisplayId, setZoomedDisplayId] = useState(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   // ── Draggable Mainboard, Draggable Breadboard & Full Workspace Zoom/Pan ──
   const [ardPos, setArdPos] = useState(ARD_POS);
@@ -903,12 +923,46 @@ export default function CircuitWorkspace({
     setBbPos(BB_POS);
   };
 
+  const handleExportSVG = () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const serializer = new XMLSerializer();
+    const source = serializer.serializeToString(svg);
+    const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `robotest-circuit-${board}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleStartDragBoard = (target) => (e) => {
     if (wireStart) return;
     e.stopPropagation();
     const pt = getSVGPoint(e);
     const base = target === 'ard' ? ardPos : bbPos;
-    setDraggingBoard({ target, offX: pt.x - base.x, offY: pt.y - base.y });
+    const pluggedCompIds =
+      target === 'bb'
+        ? Array.from(
+            new Set(
+              breadboardLinks
+                .map((l) => {
+                  const m = /^comp-(\d+)-/.exec(l.pinNodeId);
+                  return m ? Number(m[1]) : null;
+                })
+                .filter((id) => id !== null)
+            )
+          )
+        : [];
+    setDraggingBoard({
+      target,
+      offX: pt.x - base.x,
+      offY: pt.y - base.y,
+      lastX: base.x,
+      lastY: base.y,
+      pluggedCompIds,
+    });
   };
 
   const handleMouseDown = (e, comp) => {
@@ -934,8 +988,19 @@ export default function CircuitWorkspace({
       if (draggingBoard) {
         const nx = Math.round(pt.x - draggingBoard.offX);
         const ny = Math.round(pt.y - draggingBoard.offY);
-        if (draggingBoard.target === 'ard') setArdPos((p) => ({ ...p, x: nx, y: ny }));
-        else setBbPos({ x: nx, y: ny });
+        const dx = nx - draggingBoard.lastX;
+        const dy = ny - draggingBoard.lastY;
+        if (dx !== 0 || dy !== 0) {
+          if (draggingBoard.target === 'ard') {
+            setArdPos((p) => ({ ...p, x: nx, y: ny }));
+          } else {
+            setBbPos({ x: nx, y: ny });
+            if (draggingBoard.pluggedCompIds?.length > 0 && onMoveMany) {
+              onMoveMany(draggingBoard.pluggedCompIds, dx, dy);
+            }
+          }
+          setDraggingBoard((prev) => (prev ? { ...prev, lastX: nx, lastY: ny } : null));
+        }
         return;
       }
       if (dragging) {
@@ -1026,6 +1091,17 @@ export default function CircuitWorkspace({
 
   const handleKeyDown = useCallback(
     (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        if (e.shiftKey) onRedo?.();
+        else onUndo?.();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        onRedo?.();
+        return;
+      }
       if (e.key === 'Escape') {
         setWireStart(null);
         setHoverPt(null);
@@ -1392,8 +1468,27 @@ export default function CircuitWorkspace({
         )}
       </svg>
 
-      {/* Bottom-Right Floating Workspace Zoom & Reset Bar */}
+      {/* Bottom-Right Floating Workspace Zoom, Undo/Redo, Export & Help Bar */}
       <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700 rounded-xl p-1 shadow-xl backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          className="p-1.5 rounded-lg hover:bg-slate-800 disabled:opacity-35 text-slate-200 cursor-pointer transition"
+          title="Undo (Ctrl+Z)"
+        >
+          <Undo2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          className="p-1.5 rounded-lg hover:bg-slate-800 disabled:opacity-35 text-slate-200 cursor-pointer transition"
+          title="Redo (Ctrl+Y)"
+        >
+          <Redo2 className="w-3.5 h-3.5" />
+        </button>
+        <div className="w-px h-4 bg-slate-700 mx-0.5" />
         <button
           type="button"
           onClick={() => handleZoomChange(-0.2)}
@@ -1424,13 +1519,46 @@ export default function CircuitWorkspace({
         <div className="w-px h-4 bg-slate-700 mx-0.5" />
         <button
           type="button"
+          onClick={handleExportSVG}
+          className="p-1.5 rounded-lg hover:bg-slate-800 text-emerald-300 cursor-pointer transition"
+          title="সার্কিট ছবি হিসেবে ডাউনলোড করুন (SVG)"
+        >
+          <Camera className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
           onClick={handleResetView}
           className="p-1.5 rounded-lg hover:bg-slate-800 text-cyan-300 cursor-pointer transition"
           title="বোর্ড, ব্রেডবোর্ড ও জুম রিসেট করুন"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setShowShortcuts((v) => !v)}
+          className={`p-1.5 rounded-lg cursor-pointer transition ${
+            showShortcuts ? 'bg-amber-400 text-slate-950' : 'hover:bg-slate-800 text-slate-300'
+          }`}
+          title="কীবোর্ড শর্টকাট গাইড"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+        </button>
       </div>
+
+      {/* Keyboard Shortcuts Popover */}
+      {showShortcuts && (
+        <div className="absolute bottom-14 right-3 z-20 bg-slate-900/98 border border-slate-700 rounded-xl p-3 shadow-2xl text-[11px] text-slate-300 w-60">
+          <div className="font-bold text-amber-300 mb-1.5">কীবোর্ড ও মাউস শর্টকাট</div>
+          <div className="flex flex-col gap-1">
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">R</kbd> — সিলেক্টেড পার্ট ঘোরান (90°)</div>
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">Del</kbd> — পার্ট বা তার মুছুন</div>
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">Ctrl+Z / Y</kbd> — Undo / Redo</div>
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">Esc</kbd> — তার টানা বাতিল করুন</div>
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">Scroll</kbd> — জুম ইন / জুম আউট</div>
+            <div><kbd className="bg-slate-800 px-1 rounded text-amber-200">Double-Click তার</kbd> — বাঁক যোগ করুন</div>
+          </div>
+        </div>
+      )}
 
       {/* Enlarged Display Modal */}
       <DisplayZoomModal

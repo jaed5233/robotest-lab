@@ -16,6 +16,8 @@
     <meta name="author" content="RoboTest Lab" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0f172a" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.json" />
     <link rel="canonical" href="https://robotest.jaedsync.xyz/" />
 
     <!-- Open Graph (Facebook / LinkedIn / WhatsApp) -->
@@ -58,5 +60,12 @@
   <body class="bg-slate-950 text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>
