@@ -309,11 +309,12 @@ function ComponentPreviewSVG({ type, color }) {
       );
     case 'LED':
       return (
-        <svg viewBox="0 0 60 34" width="50" height="26">
-          <line x1="0" y1="17" x2="16" y2="17" stroke="#94a3b8" strokeWidth="2" />
-          <polygon points="16,7 16,27 36,17" fill={c} fillOpacity="0.85" stroke={c} strokeWidth="1.5" />
-          <line x1="36" y1="7" x2="36" y2="27" stroke={c} strokeWidth="2.5" />
-          <line x1="36" y1="17" x2="54" y2="17" stroke="#94a3b8" strokeWidth="2" />
+        <svg viewBox="0 0 50 34" width="42" height="28">
+          <line x1="19" y1="25" x2="19" y2="33" stroke="#cbd5e1" strokeWidth="2" />
+          <line x1="31" y1="25" x2="31" y2="30" stroke="#cbd5e1" strokeWidth="2" />
+          <rect x="14" y="22" width="22" height="3.5" fill={c} />
+          <path d="M 15 23 L 15 13 A 10 10 0 0 1 35 13 L 35 23 Z" fill={c} fillOpacity="0.75" stroke={c} strokeWidth="1.5" />
+          <ellipse cx="21" cy="10" rx="2.6" ry="4" fill="#fff" opacity="0.5" transform="rotate(-18 21 10)" />
         </svg>
       );
     case 'RGB LED':
@@ -328,10 +329,10 @@ function ComponentPreviewSVG({ type, color }) {
     case 'Diode':
       return (
         <svg viewBox="0 0 60 28" width="50" height="22">
-          <line x1="0" y1="14" x2="16" y2="14" stroke="#94a3b8" strokeWidth="2" />
-          <polygon points="16,5 16,23 36,14" fill={c} stroke={c} strokeWidth="1.5" />
-          <line x1="36" y1="5" x2="36" y2="23" stroke="#e2e8f0" strokeWidth="2.5" />
-          <line x1="36" y1="14" x2="60" y2="14" stroke="#94a3b8" strokeWidth="2" />
+          <line x1="0" y1="14" x2="16" y2="14" stroke="#cbd5e1" strokeWidth="2" />
+          <rect x="16" y="8" width="28" height="12" rx="3" fill="#171717" stroke="#404040" />
+          <rect x="38" y="8" width="4" height="12" fill="#e5e7eb" />
+          <line x1="44" y1="14" x2="60" y2="14" stroke="#cbd5e1" strokeWidth="2" />
         </svg>
       );
     case 'Push Button':
@@ -350,20 +351,23 @@ function ComponentPreviewSVG({ type, color }) {
       );
     case 'Capacitor':
       return (
-        <svg viewBox="0 0 50 28" width="42" height="22">
-          <line x1="0" y1="14" x2="20" y2="14" stroke="#94a3b8" strokeWidth="2" />
-          <line x1="20" y1="4" x2="20" y2="24" stroke={c} strokeWidth="3" />
-          <line x1="26" y1="4" x2="26" y2="24" stroke={c} strokeWidth="3" />
-          <line x1="26" y1="14" x2="50" y2="14" stroke="#94a3b8" strokeWidth="2" />
+        <svg viewBox="0 0 44 32" width="36" height="26">
+          <line x1="17" y1="26" x2="17" y2="31" stroke="#cbd5e1" strokeWidth="2" />
+          <line x1="27" y1="26" x2="27" y2="29" stroke="#cbd5e1" strokeWidth="2" />
+          <rect x="12" y="5" width="20" height="22" rx="2.5" fill="#1e3a8a" stroke="#93c5fd" />
+          <ellipse cx="22" cy="6" rx="10" ry="2.4" fill="#cbd5e1" />
+          <rect x="26" y="8" width="5" height="19" fill="#e2e8f0" />
+          <text x="28.5" y="15" textAnchor="middle" fill="#1e3a8a" fontSize="7" fontWeight="bold">−</text>
         </svg>
       );
     case 'Transistor NPN':
       return (
         <svg viewBox="0 0 44 32" width="38" height="28">
-          <path d="M 12 22 A 10 10 0 0 1 32 22 Z" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.5" />
-          <line x1="16" y1="22" x2="16" y2="30" stroke="#94a3b8" strokeWidth="2" />
-          <line x1="22" y1="22" x2="22" y2="30" stroke="#94a3b8" strokeWidth="2" />
-          <line x1="28" y1="22" x2="28" y2="30" stroke="#94a3b8" strokeWidth="2" />
+          <path d="M 11 23 L 11 12 A 11 10 0 0 1 33 12 L 33 23 Z" fill="#171717" stroke="#525252" strokeWidth="1.4" />
+          <text x="22" y="19" textAnchor="middle" fill="#d4d4d8" fontSize="5" fontFamily="monospace">2N2222</text>
+          <line x1="15" y1="23" x2="15" y2="31" stroke="#cbd5e1" strokeWidth="2" />
+          <line x1="22" y1="23" x2="22" y2="31" stroke="#cbd5e1" strokeWidth="2" />
+          <line x1="29" y1="23" x2="29" y2="31" stroke="#cbd5e1" strokeWidth="2" />
         </svg>
       );
     case 'Photoresistor (LDR)':
@@ -479,8 +483,9 @@ function ComponentPreviewSVG({ type, color }) {
       if (type.startsWith('IC ')) {
         return (
           <svg viewBox="0 0 54 30" width="46" height="24">
-            <rect x="6" y="6" width="42" height="18" rx="2" fill="#0f172a" stroke={c} strokeWidth="1.5" />
-            <path d="M 6 11 A 4 4 0 0 1 6 19" fill="#334155" />
+            <rect x="6" y="6" width="42" height="18" rx="2" fill="#171717" stroke="#525252" strokeWidth="1.4" />
+            <path d="M 6 11 A 4 4 0 0 1 6 19" fill="#0a0a0a" stroke="#525252" />
+            <circle cx="11" cy="10" r="1.6" fill="#e5e7eb" />
             {[12, 22, 32, 42].map((px) => (
               <React.Fragment key={px}>
                 <line x1={px} y1="2" x2={px} y2="6" stroke="#cbd5e1" strokeWidth="1.5" />
@@ -495,7 +500,8 @@ function ComponentPreviewSVG({ type, color }) {
       }
       return (
         <svg viewBox="0 0 54 30" width="46" height="24">
-          <rect x="5" y="4" width="44" height="22" rx="4" fill="#0f172a" stroke={c} strokeWidth="1.6" />
+          <rect x="5" y="4" width="44" height="22" rx="3" fill="#14532d" stroke={c} strokeWidth="1.6" />
+          <rect x="20" y="8" width="18" height="9" rx="1" fill="#171717" />
           <circle cx="14" cy="15" r="3.5" fill={c} opacity="0.7" />
           <line x1="22" y1="12" x2="43" y2="12" stroke="#94a3b8" strokeWidth="1.5" />
           <line x1="22" y1="18" x2="38" y2="18" stroke="#64748b" strokeWidth="1.5" />
