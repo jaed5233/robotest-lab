@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge, FolderKanban, Globe } from 'lucide-react';
+import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge, FolderKanban, Globe, Usb } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
@@ -24,6 +24,7 @@ const LibraryManagerModal = lazy(() => import('./components/LibraryManagerModal'
 const ICTesterModal = lazy(() => import('./components/ICTesterModal'));
 const MultimeterModal = lazy(() => import('./components/MultimeterModal'));
 const MyProjectsModal = lazy(() => import('./components/MyProjectsModal'));
+const HardwareSerialModal = lazy(() => import('./components/HardwareSerialModal'));
 
 function decodeSharedProject(str) {
   let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
@@ -60,6 +61,7 @@ export default function App() {
   const [icTesterOpen, setIcTesterOpen] = useState(false);
   const [multimeterOpen, setMultimeterOpen] = useState(false);
   const [myProjectsOpen, setMyProjectsOpen] = useState(false);
+  const [hardwareOpen, setHardwareOpen] = useState(false);
   const [lang, setLang] = useState(() => localStorage.getItem('rtl_lang') || 'bn');
   const [savedProjects, setSavedProjects] = useState(() => {
     try {
@@ -756,6 +758,16 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => setHardwareOpen(true)}
+                className="inline-flex items-center gap-1 bg-purple-950/80 hover:bg-purple-900 text-purple-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-purple-500/50 transition cursor-pointer"
+                title={lang === 'en' ? 'Test real Arduino hardware (Web Serial)' : 'আসল Arduino হার্ডওয়্যার টেস্ট (Web Serial)'}
+              >
+                <Usb className="w-3.5 h-3.5 text-amber-300" />
+                {lang === 'en' ? 'Hardware' : 'হার্ডওয়্যার'}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setMyProjectsOpen(true)}
                 className="inline-flex items-center gap-1 bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-amber-500/40 transition cursor-pointer"
                 title={lang === 'en' ? 'My Saved Projects & Share' : 'আমার সেভ করা প্রজেক্ট ও শেয়ার'}
@@ -1217,6 +1229,9 @@ export default function App() {
             simState={simState}
             areNodesConnected={workbenchNetlist.areNodesConnected}
           />
+        )}
+        {hardwareOpen && (
+          <HardwareSerialModal open={hardwareOpen} onClose={() => setHardwareOpen(false)} lang={lang} />
         )}
         {myProjectsOpen && (
           <MyProjectsModal
