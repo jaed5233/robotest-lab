@@ -28,7 +28,20 @@ function makeDIP(type, label, sublabel, category, color, topPins, botPins) {
       dy: 38,
     })),
   ];
-  return { type, label, sublabel, category, color, pins, defaultProps: {}, isIC: true };
+  return {
+    type,
+    label,
+    // Circuit Builder-এ জায়গা বাঁচাতে বেশিরভাগ IC সরলীকৃত পিনে দেখানো হয়।
+    // আসল DIP পিনআউট IC Tester-এ দেওয়া আছে — বাস্তবে ওয়্যারিংয়ের আগে সেটাই দেখুন।
+    sublabel: `${sublabel} • সরলীকৃত`,
+    category,
+    color,
+    pins,
+    defaultProps: {},
+    isIC: true,
+    simplified: true,
+    datasheetNote: 'সরলীকৃত রূপ — আসল পিনআউট IC Tester-এ দেখুন',
+  };
 }
 
 function makeMod(type, label, sublabel, category, color, pinNames) {
@@ -59,7 +72,7 @@ export const EXTRA_COMPONENTS = [
   makeDIP('IC 74HC138', '74HC138 Dec', '3-to-8 Line Decoder', 'Digital IC', '#818cf8', ['VCC', 'Y0', 'Y1', 'Y2'], ['A0', 'A1', 'A2', 'GND']),
   makeDIP('IC 74HC74', '74HC74 D-FF', 'Dual D Flip-Flop IC', 'Digital IC', '#818cf8', ['VCC', 'CLR', 'D', 'CLK'], ['Q', 'Q#', 'PRE', 'GND']),
 
-  // ── ANALOG & POWER ICs (10) ────────────────────────────────────────────────
+  // ── ANALOG & POWER ICs (11) ────────────────────────────────────────────────
   makeDIP('IC NE555', 'NE555 Timer', 'Precision Timer IC', 'Analog IC', '#f59e0b', ['VCC', 'DIS', 'THR', 'CV'], ['GND', 'TRIG', 'OUT', 'RST']),
   makeDIP('IC LM741', 'LM741 OpAmp', 'General Purpose Op-Amp', 'Analog IC', '#f59e0b', ['V+', 'OUT', 'NC', 'OF2'], ['OF1', 'IN-', 'IN+', 'V-']),
   makeDIP('IC LM358', 'LM358 OpAmp', 'Dual Low-Power Op-Amp', 'Analog IC', '#f59e0b', ['VCC', 'OUT2', 'IN2-', 'IN2+'], ['OUT1', 'IN1-', 'IN1+', 'GND']),
@@ -70,6 +83,8 @@ export const EXTRA_COMPONENTS = [
   makeDIP('IC L293D', 'L293D Driver', 'Dual H-Bridge Motor IC', 'Analog IC', '#ec4899', ['VCC', 'IN4', 'OUT4', 'EN2'], ['EN1', 'IN1', 'OUT1', 'GND']),
   makeDIP('IC ULN2003', 'ULN2003 Array', '7-Ch Darlington Driver', 'Analog IC', '#ec4899', ['COM', 'O1', 'O2', 'O3'], ['I1', 'I2', 'I3', 'GND']),
   makeDIP('IC PC817', 'PC817 Opto', 'Optocoupler Isolator', 'Analog IC', '#14b8a6', ['C', 'E'], ['A+', 'K-']),
+  makeMod('IC AMS1117', 'AMS1117 3.3V', '3.3V LDO Regulator', 'Analog IC', '#f97316', ['VIN', 'GND', 'VOUT']),
+  makeMod('ESP8266 ESP-01', 'ESP8266 WiFi', 'ESP-01 WiFi মডিউল (3.3V)', 'Sensors', '#2563eb', ['3V3', 'GND', 'TX', 'RX', 'GPIO0', 'GPIO2', 'EN', 'RST']),
 
   // ── SENSORS & WIRELESS MODULES (14) ────────────────────────────────────────
   makeMod('MQ-2 Gas Sensor', 'MQ-2 Gas', 'গ্যাস ও ধোঁয়া সেন্সর', 'Sensors', '#ef4444', ['VCC', 'GND', 'DO', 'AO']),

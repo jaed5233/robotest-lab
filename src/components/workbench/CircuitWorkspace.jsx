@@ -281,13 +281,14 @@ function CanvasComponent({
 
         {type === 'Resistor' && (
           <>
-            <line x1="0" y1="20" x2="12" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <rect x="12" y="12" width="36" height="16" rx="3" fill="#fde68a" stroke="#b45309" strokeWidth="1.5" />
-            <line x1="19" y1="12" x2="19" y2="28" stroke="#dc2626" strokeWidth="2.5" />
-            <line x1="26" y1="12" x2="26" y2="28" stroke="#dc2626" strokeWidth="2.5" />
-            <line x1="33" y1="12" x2="33" y2="28" stroke="#92400e" strokeWidth="2.5" />
-            <line x1="40" y1="12" x2="40" y2="28" stroke="#eab308" strokeWidth="1.8" />
-            <line x1="48" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
+            <line x1="0" y1="20" x2="13" y2="20" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="12" y="12.5" width="36" height="15" rx="7" fill="#e8c39a" stroke="#a16207" strokeWidth="1.2" />
+            <rect x="15" y="14" width="30" height="3.5" rx="1.7" fill="#fff7ed" opacity="0.55" />
+            <rect x="19" y="12.8" width="3.4" height="14.4" fill="#dc2626" />
+            <rect x="25" y="12.8" width="3.4" height="14.4" fill="#dc2626" />
+            <rect x="31" y="12.8" width="3.4" height="14.4" fill="#92400e" />
+            <rect x="40" y="12.8" width="2.6" height="14.4" fill="#d4af37" />
+            <line x1="47" y1="20" x2="60" y2="20" stroke="#cbd5e1" strokeWidth="2" />
             <text x="30" y="8" textAnchor="middle" fill="#fbbf24" fontSize="8" fontFamily="monospace" fontWeight="bold">
               {comp.props?.resistance ?? comp.defaultProps?.resistance ?? 220}Ω
             </text>
@@ -296,25 +297,21 @@ function CanvasComponent({
 
         {type === 'LED' && (
           <g style={isLedActive ? { filter: `drop-shadow(0 0 10px ${ledColor})` } : undefined}>
-            <line x1="0" y1="20" x2="14" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <circle
-              cx="30"
-              cy="20"
-              r="12"
-              fill={isLedActive ? ledColor : '#1e293b'}
-              fillOpacity={isLedActive ? 0.95 : 0.8}
-              stroke={ledColor}
-              strokeWidth="2"
-            />
-            <polygon points="24,14 24,26 35,20" fill={isLedActive ? '#fef08a' : ledColor} opacity="0.9" />
-            <line x1="36" y1="14" x2="36" y2="26" stroke="#e2e8f0" strokeWidth="2" />
-            <line x1="42" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <text x="10" y="13" fill="#fca5a5" fontSize="7" fontFamily="monospace">+</text>
-            <text x="48" y="13" fill="#93c5fd" fontSize="7" fontFamily="monospace">−</text>
+            <line x1="22" y1="30" x2="22" y2="42" stroke="#cbd5e1" strokeWidth="2" />
+            <line x1="38" y1="30" x2="38" y2="37" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="17" y="26" width="26" height="4.5" rx="1" fill={ledColor} opacity="0.9" />
+            <path d="M 18 27 L 18 16 A 12 12 0 0 1 42 16 L 42 27 Z"
+              fill={isLedActive ? ledColor : ledColor}
+              fillOpacity={isLedActive ? 0.95 : 0.45}
+              stroke={ledColor} strokeWidth="1.6" />
+            <ellipse cx="25" cy="13" rx="3.2" ry="5" fill="#ffffff" opacity="0.5" transform="rotate(-18 25 13)" />
+            <path d="M 24 27 L 28 17 L 32 27" fill="none" stroke="#e2e8f0" strokeWidth="1.4" opacity="0.8" />
+            <text x="14" y="40" fill="#fca5a5" fontSize="7" fontFamily="monospace">+</text>
+            <text x="42" y="40" fill="#93c5fd" fontSize="7" fontFamily="monospace">−</text>
             {isLedActive && (
               <>
-                <line x1="39" y1="6" x2="45" y2="0" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
-                <line x1="44" y1="10" x2="50" y2="4" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="44" y1="8" x2="50" y2="2" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="16" y1="8" x2="10" y2="2" stroke={ledColor} strokeWidth="1.8" strokeLinecap="round" />
               </>
             )}
           </g>
@@ -322,14 +319,12 @@ function CanvasComponent({
 
         {type === 'Diode' && (
           <>
-            <line x1="0" y1="20" x2="14" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <rect x="14" y="12" width="32" height="16" rx="2" fill="#1e293b" stroke={color} strokeWidth="1.5" />
-            <polygon points="22,14 22,26 34,20" fill={color} />
-            <line x1="36" y1="12" x2="36" y2="28" stroke="#e2e8f0" strokeWidth="3" />
-            <line x1="46" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <text x="30" y="8" textAnchor="middle" fill="#c4b5fd" fontSize="7.5" fontFamily="monospace">
-              1N4007
-            </text>
+            <line x1="0" y1="20" x2="15" y2="20" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="15" y="13.5" width="30" height="13" rx="3" fill="#171717" stroke="#404040" strokeWidth="1.2" />
+            <rect x="17" y="15" width="24" height="3" rx="1.5" fill="#ffffff" opacity="0.18" />
+            <rect x="38" y="13.5" width="4" height="13" fill="#e5e7eb" />
+            <text x="26" y="23.5" textAnchor="middle" fill="#d4d4d8" fontSize="5.5" fontFamily="monospace">1N4007</text>
+            <line x1="45" y1="20" x2="60" y2="20" stroke="#cbd5e1" strokeWidth="2" />
           </>
         )}
 
@@ -366,11 +361,14 @@ function CanvasComponent({
 
         {type === 'Capacitor' && (
           <>
-            <line x1="0" y1="20" x2="22" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <line x1="22" y1="8" x2="22" y2="32" stroke={color} strokeWidth="3.5" />
-            <line x1="28" y1="8" x2="28" y2="32" stroke={color} strokeWidth="3.5" />
-            <line x1="28" y1="20" x2="60" y2="20" stroke="#94a3b8" strokeWidth="2.5" />
-            <text x="30" y="5" textAnchor="middle" fill={color} fontSize="7.5" fontFamily="monospace">
+            <line x1="24" y1="32" x2="24" y2="42" stroke="#cbd5e1" strokeWidth="2" />
+            <line x1="36" y1="32" x2="36" y2="38" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="18" y="6" width="24" height="27" rx="3" fill="#1e3a8a" stroke="#93c5fd" strokeWidth="1.2" />
+            <ellipse cx="30" cy="7" rx="12" ry="3" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="1" />
+            <path d="M 24 7 L 36 7 M 30 4.5 L 30 9.5" stroke="#64748b" strokeWidth="1" />
+            <rect x="35" y="9" width="6" height="24" fill="#e2e8f0" opacity="0.9" />
+            <text x="38" y="18" textAnchor="middle" fill="#1e3a8a" fontSize="8" fontWeight="bold">−</text>
+            <text x="27" y="22" textAnchor="middle" fill="#ffffff" fontSize="6" fontFamily="monospace">
               {comp.defaultProps?.capacitance || '100µF'}
             </text>
           </>
@@ -486,11 +484,13 @@ function CanvasComponent({
 
         {type === 'Transistor NPN' && (
           <>
-            <path d="M 12 26 A 18 18 0 0 1 48 26 Z" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.8" />
-            <text x="30" y="21" textAnchor="middle" fill="#cbd5e1" fontSize="7" fontFamily="monospace">2N2222</text>
-            <line x1="10" y1="26" x2="10" y2="40" stroke="#94a3b8" strokeWidth="2" />
-            <line x1="30" y1="26" x2="30" y2="40" stroke="#94a3b8" strokeWidth="2" />
-            <line x1="50" y1="26" x2="50" y2="40" stroke="#94a3b8" strokeWidth="2" />
+            <path d="M 15 30 L 15 16 A 15 13 0 0 1 45 16 L 45 30 Z" fill="#171717" stroke="#525252" strokeWidth="1.4" />
+            <rect x="15" y="27" width="30" height="3" fill="#262626" />
+            <ellipse cx="23" cy="13" rx="3" ry="5" fill="#ffffff" opacity="0.16" transform="rotate(-16 23 13)" />
+            <text x="30" y="22" textAnchor="middle" fill="#d4d4d8" fontSize="6.5" fontFamily="monospace">2N2222</text>
+            <line x1="20" y1="30" x2="20" y2="42" stroke="#cbd5e1" strokeWidth="2" />
+            <line x1="30" y1="30" x2="30" y2="42" stroke="#cbd5e1" strokeWidth="2" />
+            <line x1="40" y1="30" x2="40" y2="42" stroke="#cbd5e1" strokeWidth="2" />
           </>
         )}
 
@@ -684,26 +684,42 @@ function CanvasComponent({
 
         {(comp.isCustom || (comp.isModule && type !== 'OLED 0.96 I2C' && type !== 'LED Matrix 8x8')) && (
           <>
-            <rect x="4" y="4" width="52" height="30" rx="5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="2" />
-            <text x="30" y="21" textAnchor="middle" fill="#f8fafc" fontSize="6.8" fontFamily="monospace" fontWeight="bold">
-              {(comp.label || comp.type).slice(0, 10)}
+            <rect x="3" y="3" width="54" height="32" rx="3" fill="#14532d" stroke={color || '#22c55e'} strokeWidth="1.6" />
+            <rect x="18" y="9" width="24" height="13" rx="1.5" fill="#171717" stroke="#404040" strokeWidth="1" />
+            <circle cx="21.5" cy="12" r="1.4" fill="#d4d4d8" />
+            <circle cx="8" cy="8" r="2" fill="#fbbf24" stroke="#92400e" strokeWidth="0.8" />
+            <circle cx="52" cy="8" r="2" fill="#fbbf24" stroke="#92400e" strokeWidth="0.8" />
+            <text x="30" y="30" textAnchor="middle" fill="#ffffff" fontSize="6.2" fontFamily="monospace" fontWeight="bold">
+              {(comp.label || comp.type).slice(0, 12)}
             </text>
             {(comp.pins || []).map((p) => (
-              <line key={p.id} x1={p.dx} y1="34" x2={p.dx} y2={p.dy} stroke="#94a3b8" strokeWidth="2" />
+              <g key={p.id}>
+                <rect x={p.dx - 2} y="33" width="4" height="4" fill="#111" />
+                <line x1={p.dx} y1="35" x2={p.dx} y2={p.dy} stroke="#fbbf24" strokeWidth="2" />
+              </g>
             ))}
           </>
         )}
 
         {comp.isIC && (
           <>
-            <rect x="4" y="8" width="52" height="24" rx="2.5" fill="#0f172a" stroke={color || '#38bdf8'} strokeWidth="1.8" />
-            <path d="M 4 15 A 5 5 0 0 1 4 25" fill="#334155" />
-            <text x="31" y="22" textAnchor="middle" fill="#f8fafc" fontSize="6.8" fontFamily="monospace" fontWeight="bold">
-              {comp.type.replace('IC ', '').slice(0, 8)}
-            </text>
             {(comp.pins || []).map((p) => (
-              <line key={p.id} x1={p.dx} y1={p.dy < 20 ? 2 : 32} x2={p.dx} y2={p.dy < 20 ? 8 : 38} stroke="#cbd5e1" strokeWidth="2" />
+              <path
+                key={p.id}
+                d={p.dy < 20 ? `M ${p.dx} 8 L ${p.dx} 3 L ${p.dx + 2} 3` : `M ${p.dx} 32 L ${p.dx} 37 L ${p.dx + 2} 37`}
+                fill="none" stroke="#d4d4d8" strokeWidth="2.2"
+              />
             ))}
+            <rect x="4" y="8" width="52" height="24" rx="2" fill="#171717" stroke="#525252" strokeWidth="1.4" />
+            <rect x="6" y="9.5" width="48" height="3" rx="1.5" fill="#ffffff" opacity="0.10" />
+            <path d="M 4 15 A 5 5 0 0 1 4 25" fill="#0a0a0a" stroke="#525252" strokeWidth="1" />
+            <circle cx="10" cy="13" r="1.8" fill="#e5e7eb" />
+            <text x="32" y="21" textAnchor="middle" fill="#f5f5f5" fontSize="7" fontFamily="monospace" fontWeight="bold" letterSpacing="0.5">
+              {comp.type.replace('IC ', '').slice(0, 9)}
+            </text>
+            <text x="32" y="29" textAnchor="middle" fill="#a3a3a3" fontSize="4.8" fontFamily="monospace">
+              সরলীকৃত
+            </text>
           </>
         )}
       </g>
