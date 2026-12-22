@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+body {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button { -webkit-tap-highlight-color: transparent; }
+button:active:not(:disabled) { transform: translateY(1px); }
+:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .buzzer-pulse, .wire-flow { animation: none; }
+}
+
 /* Custom dark theme scrollbars & hardware animations */
 ::-webkit-scrollbar {
   width: 7px;

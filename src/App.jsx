@@ -703,7 +703,7 @@ export default function App() {
                 <select
                   value={selectedReadyId}
                   onChange={(e) => handleLoadReadyProject(e.target.value)}
-                  className="bg-transparent text-white focus:outline-none cursor-pointer max-w-[240px]"
+                  className="bg-transparent text-white focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[240px]"
                   aria-label="প্রজেক্ট নির্বাচন"
                 >
                   {visibleProjects.map((proj) => (
@@ -732,7 +732,7 @@ export default function App() {
                   title="অনলাইন লাইব্রেরি যুক্ত করুন"
                 >
                   <BookMarked className="w-3.5 h-3.5" />
-                  Libraries ({installedLibs.length})
+                  <span className="hidden xl:inline">Libraries ({installedLibs.length})</span>
                 </button>
               )}
 
@@ -743,7 +743,7 @@ export default function App() {
                 title="ডিজিটাল ও অ্যানালগ IC টেস্টার"
               >
                 <Cpu className="w-3.5 h-3.5 text-cyan-300" />
-                IC Tester
+                <span className="hidden xl:inline">IC Tester</span>
               </button>
 
               <button
@@ -753,7 +753,7 @@ export default function App() {
                 title="Virtual Multimeter & Mini Oscilloscope"
               >
                 <Gauge className="w-3.5 h-3.5 text-emerald-300" />
-                Multimeter
+                <span className="hidden xl:inline">Multimeter</span>
               </button>
 
               <button
@@ -763,7 +763,7 @@ export default function App() {
                 title={lang === 'en' ? 'Test real Arduino hardware (Web Serial)' : 'আসল Arduino হার্ডওয়্যার টেস্ট (Web Serial)'}
               >
                 <Usb className="w-3.5 h-3.5 text-amber-300" />
-                {lang === 'en' ? 'Hardware' : 'হার্ডওয়্যার'}
+                <span className="hidden xl:inline">{lang === 'en' ? 'Hardware' : 'হার্ডওয়্যার'}</span>
               </button>
 
               <button
@@ -773,7 +773,7 @@ export default function App() {
                 title={lang === 'en' ? 'My Saved Projects & Share' : 'আমার সেভ করা প্রজেক্ট ও শেয়ার'}
               >
                 <FolderKanban className="w-3.5 h-3.5 text-amber-300" />
-                {lang === 'en' ? `Projects (${savedProjects.length})` : `প্রজেক্ট (${savedProjects.length})`}
+                <span className="hidden xl:inline">{lang === 'en' ? `Projects (${savedProjects.length})` : `প্রজেক্ট (${savedProjects.length})`}</span>
               </button>
 
               <button
@@ -793,7 +793,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5 text-amber-300" />
-                  {lang === 'en' ? `Report (${validation.score})` : `রিপোর্ট (${validation.score})`}
+                  <span className="hidden xl:inline">{lang === 'en' ? `Report (${validation.score})` : `রিপোর্ট (${validation.score})`}</span>
                 </button>
               )}
 
@@ -856,7 +856,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 bg-slate-800 hover:bg-rose-800 text-slate-300 hover:text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  {currentUser.name}
+                  <span className="max-w-[90px] truncate">{currentUser.name}</span>
                 </button>
               ) : (
                 <button
