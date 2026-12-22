@@ -1,3 +1,8 @@
+const dp = (label, num) => ({ label, num });
+const pp = (label, power) => ({ label, power });
+const digitalRow = (pins) => pins.map((n) => dp(String(n), n));
+const analogRow = (base, count) => Array.from({ length: count }, (_, i) => dp(`A${i}`, base + i));
+
 export const BOARD_SPECS = {
   uno: {
     id: 'uno',
@@ -163,7 +168,70 @@ export const BOARD_SPECS = {
       { label: 'G25', num: 25 },
       { label: 'G26', num: 26 }
     ]
-  }
+  },
+  leonardo: {
+    id: 'leonardo', name: 'Arduino Leonardo', mcu: 'ATmega32U4', chip: 'ATmega32U4', usb: 'Micro-USB',
+    digitalMin: 0, digitalMax: 13, analogBase: 14, analogCount: 6, maxPin: 19, voltage: '5V',
+    pwmPins: [3, 5, 6, 9, 10, 11, 13], inputOnly: [], pcbColor: '#0f766e',
+    info: 'Native USB (কীবোর্ড/মাউস HID) • Digital 0–13 • Analog A0–A5 (A6–A11 ডিজিটাল পিনে)',
+    topPins: digitalRow([13,12,11,10,9,8,7,6,5,4,3,2,1,0]),
+    bottomPins: [pp('5V','5V'), pp('3.3V','3.3V'), pp('GND','GND'), ...analogRow(14,6)],
+  },
+  promini: {
+    id: 'promini', name: 'Arduino Pro Mini', mcu: 'ATmega328P (5V/16MHz)', chip: 'ATmega328P', usb: 'FTDI header (USB নেই)',
+    digitalMin: 0, digitalMax: 13, analogBase: 14, analogCount: 8, maxPin: 21, voltage: '5V',
+    pwmPins: [3, 5, 6, 9, 10, 11], inputOnly: [], pcbColor: '#9d174d',
+    info: 'ছোট বোর্ড • Digital 0–13 • Analog A0–A7 • প্রোগ্রাম করতে FTDI অ্যাডাপ্টার লাগে (3.3V সংস্করণও আছে)',
+    topPins: digitalRow([13,12,11,10,9,8,7,6,5,4,3,2]),
+    bottomPins: [pp('VCC','5V'), pp('GND','GND'), ...analogRow(14,8)],
+  },
+  nodemcu: {
+    id: 'nodemcu', name: 'NodeMCU ESP8266', mcu: 'ESP-12E Wi-Fi', chip: 'ESP-12E', usb: 'Micro-USB', antenna: true,
+    digitalMin: 0, digitalMax: 16, analogBase: 17, analogCount: 1, maxPin: 17, voltage: '3.3V',
+    pwmPins: [0,1,2,3,4,5,12,13,14,15], inputOnly: [], pcbColor: '#1e293b',
+    info: 'Wi-Fi • GPIO 3.3V (5V দেবেন না) • D0–D8 • একটিমাত্র Analog A0 (0–3.3V)',
+    pinAliases: { D0:16, D1:5, D2:4, D3:0, D4:2, D5:14, D6:12, D7:13, D8:15, RX:3, TX:1 },
+    topPins: [dp('D8',15),dp('D7',13),dp('D6',12),dp('D5',14),dp('D4',2),dp('D3',0),dp('D2',4),dp('D1',5),dp('D0',16),dp('RX',3),dp('TX',1)],
+    bottomPins: [pp('VIN','5V'), pp('3.3V','3.3V'), pp('GND','GND'), dp('A0',17)],
+  },
+  pico: {
+    id: 'pico', name: 'Raspberry Pi Pico', mcu: 'RP2040 Dual-Core', chip: 'RP2040', usb: 'Micro-USB',
+    digitalMin: 0, digitalMax: 22, analogBase: 26, analogCount: 3, maxPin: 28, voltage: '3.3V',
+    pwmPins: null, inputOnly: [], pcbColor: '#166534',
+    info: 'GP0–GP22 • Analog GP26–GP28 (A0–A2) • GPIO 3.3V • সব GPIO-তে PWM',
+    pinAliases: Object.fromEntries(Array.from({length:29},(_,i)=>[`GP${i}`,i])),
+    topPins: [22,21,20,19,18,17,16,15,14,13,12,11,10,9].map((n)=>dp(`GP${n}`,n)),
+    bottomPins: [pp('VBUS','5V'), pp('3.3V','3.3V'), pp('GND','GND'), dp('GP26/A0',26), dp('GP27/A1',27), dp('GP28/A2',28), dp('GP8',8), dp('GP7',7), dp('GP6',6), dp('GP5',5), dp('GP4',4), dp('GP3',3), dp('GP2',2), dp('GP1',1), dp('GP0',0)],
+  },
+  bluepill: {
+    id: 'bluepill', name: 'STM32 Blue Pill', mcu: 'STM32F103C8T6', chip: 'STM32F103C8', usb: 'Micro-USB',
+    digitalMin: 0, digitalMax: 31, analogBase: 32, analogCount: 10, maxPin: 41, voltage: '3.3V',
+    pwmPins: null, inputOnly: [], pcbColor: '#1d4ed8',
+    info: 'PA0–PA15, PB0–PB15 • Analog A0–A9 (PA0–PA7, PB0–PB1) • 3.3V লজিক',
+    pinAliases: {
+      ...Object.fromEntries(Array.from({length:16},(_,i)=>[`PA${i}`,i])),
+      ...Object.fromEntries(Array.from({length:16},(_,i)=>[`PB${i}`,16+i])),
+      PC13: 45,
+    },
+    topPins: [dp('PB15',31),dp('PB14',30),dp('PB13',29),dp('PB12',28),dp('PA12',12),dp('PA11',11),dp('PA10',10),dp('PA9',9),dp('PA8',8)],
+    bottomPins: [pp('5V','5V'), pp('3.3V','3.3V'), pp('GND','GND'), dp('PA0/A0',32), dp('PA1/A1',33), dp('PA2/A2',34), dp('PA3/A3',35), dp('PA4/A4',36), dp('PA5/A5',37), dp('PA6/A6',38), dp('PA7/A7',39), dp('PB0/A8',40), dp('PB1/A9',41)],
+  },
+  due: {
+    id: 'due', name: 'Arduino Due', mcu: 'SAM3X8E ARM Cortex-M3', chip: 'SAM3X8E', usb: 'Micro-USB ×2',
+    digitalMin: 0, digitalMax: 53, analogBase: 54, analogCount: 12, maxPin: 65, voltage: '3.3V',
+    pwmPins: [2,3,4,5,6,7,8,9,10,11,12,13], inputOnly: [], pcbColor: '#0e7490',
+    info: 'Digital 0–53 • Analog A0–A11 • সতর্কতা: শুধু 3.3V, 5V দিলে বোর্ড নষ্ট হবে',
+    topPins: digitalRow([13,12,11,10,9,8,7,6,5,4,3,2,22,30,53]),
+    bottomPins: [pp('5V','5V'), pp('3.3V','3.3V'), pp('GND','GND'), ...analogRow(54,12)],
+  },
+  zero: {
+    id: 'zero', name: 'Arduino Zero', mcu: 'SAMD21 Cortex-M0+', chip: 'SAMD21G18', usb: 'Micro-USB ×2',
+    digitalMin: 0, digitalMax: 13, analogBase: 14, analogCount: 6, maxPin: 19, voltage: '3.3V',
+    pwmPins: [2,3,4,5,6,7,8,9,10,11,12,13], inputOnly: [], pcbColor: '#0f766e',
+    info: 'Digital 0–13 • Analog A0–A5 • 3.3V লজিক • বিল্ট-ইন ডিবাগার (EDBG)',
+    topPins: digitalRow([13,12,11,10,9,8,7,6,5,4,3,2,1,0]),
+    bottomPins: [pp('5V','5V'), pp('3.3V','3.3V'), pp('GND','GND'), ...analogRow(14,6)],
+  },
 };
 
 export const COMPONENT_TYPES = [
@@ -189,6 +257,12 @@ export function resolvePinToken(rawToken, board = 'uno', symbols = {}) {
   }
 
   const spec = BOARD_SPECS[board] || BOARD_SPECS.uno;
+
+  const alias = spec.pinAliases?.[token.toUpperCase()];
+  if (alias !== undefined) {
+    const isAnalog = alias >= spec.analogBase && alias < spec.analogBase + spec.analogCount;
+    return { num: alias, label: token.toUpperCase(), isAnalog, analogIndex: isAnalog ? alias - spec.analogBase : undefined };
+  }
 
   const gpioMatch = /^(?:GPIO|G|D)(\d+)$/i.exec(token);
   if (gpioMatch) {

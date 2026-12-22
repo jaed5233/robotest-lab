@@ -505,6 +505,9 @@ function ComponentPreviewSVG({ type, color }) {
           <circle cx="14" cy="15" r="3.5" fill={c} opacity="0.7" />
           <line x1="22" y1="12" x2="43" y2="12" stroke="#94a3b8" strokeWidth="1.5" />
           <line x1="22" y1="18" x2="38" y2="18" stroke="#64748b" strokeWidth="1.5" />
+          <text x="27" y="24" textAnchor="middle" fill="#f8fafc" fontSize="5" fontFamily="monospace" fontWeight="bold">
+            {type.slice(0, 12)}
+          </text>
         </svg>
       );
   }
@@ -544,7 +547,8 @@ export default function ComponentPalette({ onQuickAdd, disabledTools = [], custo
         c.label.toLowerCase().includes(q) ||
         (c.sublabel || '').toLowerCase().includes(q) ||
         c.type.toLowerCase().includes(q) ||
-        (c.category || '').toLowerCase().includes(q)
+        (c.category || '').toLowerCase().includes(q) ||
+        (c.keywords || '').toLowerCase().includes(q)
       );
     });
   }, [allTools, query, category, disabledTools]);
