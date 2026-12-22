@@ -90,6 +90,9 @@ export function solveWorkbenchCircuit(canvasComponents, wires, board = 'uno', pi
       addEdge(`comp-${comp.id}-gnd`, 'ARD_GND', { kind: 'gnd' });
     } else if (comp.type === 'Photoresistor (LDR)') {
       addEdge(`comp-${comp.id}-a`, `comp-${comp.id}-b`, { kind: 'resistor', compId: comp.id });
+    } else if (comp.type === 'Thermistor NTC' || comp.type === 'Fuse' || comp.type === 'Jumper Wire') {
+      const pinIds = comp.type === 'Fuse' ? ['f1', 'f2'] : comp.type === 'Jumper Wire' ? ['w1', 'w2'] : ['t1', 't2'];
+      addEdge(`comp-${comp.id}-${pinIds[0]}`, `comp-${comp.id}-${pinIds[1]}`, { kind: 'resistor', compId: comp.id });
     } else if (comp.type === 'Slide Switch') {
       addEdge(`comp-${comp.id}-com`, `comp-${comp.id}-t1`, { kind: 'wire', compId: comp.id });
     }

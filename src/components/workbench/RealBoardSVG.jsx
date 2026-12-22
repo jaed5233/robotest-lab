@@ -343,13 +343,23 @@ export default function RealBoardSVG({
             strokeWidth="1.5"
           />
           <rect x={x - 8} y={y + h / 2 - 16} width="28" height="32" rx="3" fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
+          <text x={x + 6} y={y + h / 2 + 24} textAnchor="middle" fill="#cbd5e1" fontSize="6" fontFamily="monospace">{spec.usb || 'USB'}</text>
+          {spec.antenna && (
+            <path d={`M ${x + w - 70} ${y + 34} V ${y + 84} H ${x + w - 60} V ${y + 38} H ${x + w - 50} V ${y + 84} H ${x + w - 40} V ${y + 38}`}
+              fill="none" stroke="#eab308" strokeWidth="2.5" />
+          )}
           <rect x={x + 165} y={y + 38} width="130" height="42" rx="4" fill="#0f172a" stroke="#475569" strokeWidth="1.5" />
           <text x={x + 230} y={y + 56} textAnchor="middle" fill="#f8fafc" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
             {spec.name}
           </text>
           <text x={x + 230} y={y + 70} textAnchor="middle" fill="#94a3b8" fontSize="7.5" fontFamily="monospace">
-            {spec.mcu || 'Custom MCU'} • {spec.voltage || '5V'}
+            {spec.chip || spec.mcu || 'Custom MCU'} • {spec.voltage || '5V'}
           </text>
+          {spec.info && (
+            <text x={x + 230} y={y + 92} textAnchor="middle" fill="#e2e8f0" fontSize="6.5" fontFamily="sans-serif">
+              {spec.info.slice(0, 64)}
+            </text>
+          )}
           <circle cx={x + w - 38} cy={y + h / 2} r="4.5" fill={isRunning ? '#22c55e' : '#14532d'} />
           <text x={x + w - 38} y={y + h / 2 + 12} textAnchor="middle" fill="#e2e8f0" fontSize="7" fontFamily="monospace">PWR</text>
         </g>

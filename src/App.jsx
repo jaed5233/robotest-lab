@@ -684,10 +684,13 @@ export default function App() {
                 className="bg-transparent text-white focus:outline-none cursor-pointer"
                 aria-label="বোর্ড নির্বাচন"
               >
-                {adminConfig.enabledBoards.uno && <option value="uno" className="bg-slate-900">Arduino Uno (5V)</option>}
-                {adminConfig.enabledBoards.nano && <option value="nano" className="bg-slate-900">Arduino Nano (5V)</option>}
-                {adminConfig.enabledBoards.mega && <option value="mega" className="bg-slate-900">Arduino Mega (5V)</option>}
-                {adminConfig.enabledBoards.esp32 && <option value="esp32" className="bg-slate-900">ESP32 DevKit (3.3V)</option>}
+                {Object.values(BOARD_SPECS)
+                  .filter((b) => adminConfig.enabledBoards[b.id] !== false)
+                  .map((b) => (
+                    <option key={b.id} value={b.id} className="bg-slate-900">
+                      {b.name} ({b.voltage})
+                    </option>
+                  ))}
                 {(adminConfig.customBoards || []).map((cb) => (
                   <option key={cb.id} value={cb.id} className="bg-slate-900">
                     ★ {cb.name} ({cb.voltage})

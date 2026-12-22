@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PALETTE_COMPONENTS } from './workbench/ComponentPalette';
 import { READY_PROJECTS } from '../engine/readyProjects';
+import { BOARD_SPECS } from '../engine/boards';
 import { adminCreateUserAccount, adminUpdateUserRole } from '../engine/firebase';
 
 export const DEFAULT_ADMIN_CONFIG = {
@@ -39,12 +40,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     readOnlyCode: false,
     autoInstallLibs: true,
   },
-  enabledBoards: {
-    uno: true,
-    nano: true,
-    mega: true,
-    esp32: true,
-  },
+  enabledBoards: Object.fromEntries(Object.keys(BOARD_SPECS).map((id) => [id, true])),
   disabledTools: [], // array of component `type` strings
   disabledProjects: [], // array of ready project `id` strings
   customProjects: [], // user-created projects via Admin Panel
@@ -126,7 +122,7 @@ export default function AdminPanelModal({
   };
 
   const toggleBoard = (b) => {
-    const next = { ...config.enabledBoards, [b]: !config.enabledBoards[b] };
+    const next = { ...config.enabledBoards, [b]: config.enabledBoards[b] === false };
     if (!Object.values(next).some(Boolean)) return; // keep at least 1 board enabled
     onUpdateConfig({ ...config, enabledBoards: next });
   };
@@ -469,13 +465,10 @@ export default function AdminPanelModal({
                       Allowed Boards (কোন বোর্ডগুলো দেখাবে)
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        ['uno', 'Arduino Uno (5V)'],
-                        ['nano', 'Arduino Nano (5V)'],
-                        ['mega', 'Arduino Mega (5V)'],
-                        ['esp32', 'ESP32 DevKit (3.3V)'],
-                      ].map(([id, name]) => {
-                        const active = Boolean(config.enabledBoards[id]);
+                      {Object.values(BOARD_SPECS).map((b) => {
+                        const id = b.id;
+                        const name = `${b.name} (${b.voltage})`;
+                        const active = config.enabledBoards[id] !== false;
                         return (
                           <button
                             key={id}
