@@ -4,6 +4,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { Play, Square, CheckCheck, Cpu, BookOpen, RotateCcw, Download, FlaskConical, Code2, BookMarked, Shield, LogOut, LogIn, LayoutDashboard, Gauge, FolderKanban, Globe, Usb } from 'lucide-react';
 import { BOARD_SPECS, resolvePinToken } from './engine/boards';
+import { applyLanguage } from './i18n/translate';
 import { EXAMPLES } from './engine/examples';
 import { buildAutoCircuitFromCode, validateProject } from './engine/checker';
 import { ArduinoSimulator } from './engine/simulator';
@@ -208,7 +209,7 @@ export default function App() {
   // Persist language & saved projects
   useEffect(() => {
     localStorage.setItem('rtl_lang', lang);
-    document.documentElement.lang = lang;
+    applyLanguage(lang);
   }, [lang]);
 
   useEffect(() => {
@@ -783,10 +784,10 @@ export default function App() {
                 type="button"
                 onClick={() => setLang((l) => (l === 'bn' ? 'en' : 'bn'))}
                 className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1.5 rounded-lg border border-slate-700 transition cursor-pointer"
-                title="Switch Language (Bangla / English)"
+                title={lang === 'bn' ? 'ভাষা বদলান (বাংলা / English)' : 'Switch Language (Bangla / English)'} aria-label={lang === 'bn' ? 'ভাষা বদলান' : 'Switch language'}
               >
                 <Globe className="w-3.5 h-3.5 text-sky-400" />
-                {lang === 'bn' ? 'BN' : 'EN'}
+                {lang === 'bn' ? 'বাংলা' : 'EN'}
               </button>
 
               {adminConfig.features.showReports && (
