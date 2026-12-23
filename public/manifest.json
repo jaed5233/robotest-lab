@@ -1,17 +1,1 @@
-{
-  "name": "RoboTest Lab — Online Arduino & Breadboard Simulator",
-  "short_name": "RoboTest Lab",
-  "description": "Free online Arduino Uno, Nano, Mega & ESP32 circuit simulator with 71+ components and 30 ready projects.",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#3b0764",
-  "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+{"background_color":"#020617","description":"বাংলায় ফ্রি অনলাইন Arduino সিমুলেটর: ১১টি বোর্ড, ১১০+ কম্পোনেন্ট, IC টেস্টার ও ৩০টি রেডি প্রজেক্ট।","display":"standalone","icons":[{"purpose":"any maskable","sizes":"any","src":"./icon.svg","type":"image/svg+xml"}],"lang":"bn","name":"RoboTest Lab — ফ্রি Arduino সিমুলেটর ও সার্কিট বিল্ডার","short_name":"RoboTest Lab","start_url":"./","theme_color":"#0f172a"}

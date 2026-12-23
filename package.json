@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
+    "prebuild": "node -e \"const fs=require('fs');fs.writeFileSync('public/og-image.jpg',Buffer.from(fs.readFileSync('.github/og-image.jpg.b64','utf8'),'base64'))\"",
     "build": "vite build",
     "preview": "vite preview --port 4173"
   },

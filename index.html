@@ -4,17 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="iedC79i9Y9EmUGa6QZHtxa6cEA1gpiotd9UKKS5Q2N4" />
-    <title>RoboTest Lab — ফ্রি অনলাইন Arduino, ESP32 ও Breadboard সার্কিট সিমুলেটর</title>
+    <title>RoboTest Lab — ফ্রি Arduino সিমুলেটর, সার্কিট বিল্ডার ও IC টেস্টার (বাংলায়)</title>
     <meta
       name="description"
-      content="RoboTest Lab হলো বাংলায় ফ্রি অনলাইন Arduino Uno, Nano, Mega ও ESP32 সার্কিট সিমুলেটর। Tinkercad-এর মতো Drag & Drop ব্রেডবোর্ড, ২৩+ কম্পোনেন্ট এবং ৩০+ রেডি প্রজেক্ট টেস্ট করুন হার্ডওয়্যার নষ্ট করার আগেই।"
+      content="RoboTest Lab: বাংলায় ফ্রি অনলাইন Arduino সিমুলেটর ও সার্কিট বিল্ডার। ১১টি বোর্ড (Uno, Nano, Mega, ESP32, NodeMCU, Pico), ১১০+ কম্পোনেন্ট, IC টেস্টার, মাল্টিমিটার ও ৩০টি রেডি প্রজেক্ট — হার্ডওয়্যার কেনার আগেই ব্রাউজারে টেস্ট করুন।"
     />
     <meta
       name="keywords"
-      content="RoboTest Lab, Arduino Simulator Online, Breadboard Simulator, Tinkercad Alternative, ESP32 Simulator, Arduino Bangla Tutorial, Arduino Uno Nano Mega, Online Circuit Builder, Robotics Lab Bangladesh"
+      content="RoboTest Lab, Arduino simulator online, Arduino সিমুলেটর, circuit builder, breadboard simulator, IC tester online, ESP32 simulator, NodeMCU simulator, Tinkercad alternative, Arduino Bangla, বাংলায় Arduino শেখা, robotics Bangladesh"
     />
     <meta name="author" content="RoboTest Lab" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#0f172a" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.json" />
@@ -26,46 +26,152 @@
     <!-- Open Graph (Facebook / LinkedIn / WhatsApp) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RoboTest Lab" />
+    <meta property="og:locale" content="bn_BD" />
     <meta property="og:url" content="https://robotest.jaedsync.xyz/" />
-    <meta property="og:image" content="https://robotest.jaedsync.xyz/og-banner.svg" />
+    <meta property="og:image" content="https://robotest.jaedsync.xyz/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:title" content="RoboTest Lab — অনলাইন Arduino ও Breadboard সিমুলেটর" />
+    <meta property="og:image:alt" content="RoboTest Lab — ফ্রি Arduino সিমুলেটর ও সার্কিট বিল্ডার, ১১টি বোর্ড, ১১০+ কম্পোনেন্ট, IC টেস্টার" />
+    <meta property="og:title" content="RoboTest Lab — ফ্রি Arduino সিমুলেটর, সার্কিট বিল্ডার ও IC টেস্টার" />
     <meta
       property="og:description"
-      content="Arduino Uno, Nano, Mega ও ESP32 বোর্ড, Drag & Drop ব্রেডবোর্ড, ৭১+ কম্পোনেন্ট ও IC, ভার্চুয়াল মাল্টিমিটার এবং ৩০টি রেডি প্রজেক্ট ফ্রিতে অনলাইনে টেস্ট করুন।"
+      content="১১টি বোর্ড, ১১০+ কম্পোনেন্ট, IC টেস্টার, ভার্চুয়াল মাল্টিমিটার ও ৩০টি রেডি প্রজেক্ট — বাংলায় ফ্রিতে অনলাইনে সার্কিট বানিয়ে টেস্ট করুন।"
     />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://robotest.jaedsync.xyz/og-banner.svg" />
-    <meta name="twitter:title" content="RoboTest Lab — Online Arduino & Breadboard Simulator" />
+    <meta name="twitter:image" content="https://robotest.jaedsync.xyz/og-image.jpg" />
+    <meta name="twitter:image:alt" content="RoboTest Lab — free online Arduino simulator and circuit builder" />
+    <meta name="twitter:title" content="RoboTest Lab — Free Arduino Simulator, Circuit Builder & IC Tester" />
     <meta
       name="twitter:description"
-      content="Build, wire, and simulate Arduino Uno, Nano, Mega & ESP32 circuits online with 30 ready projects, Virtual Multimeter, IC Tester & 71+ components."
+      content="Build, wire and simulate Arduino, ESP32, NodeMCU & Pico circuits online — 11 boards, 110+ components, IC tester, multimeter and 30 ready projects. Free, in Bangla & English."
     />
 
     <!-- Google Structured Data (JSON-LD) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "RoboTest Lab",
-        "url": "https://robotest.jaedsync.xyz/",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "Web",
-        "inLanguage": ["bn", "en"],
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "description": "Free online Arduino Uno, Nano, Mega, and ESP32 virtual breadboard and circuit simulator with 30 ready projects and 23+ electronics tools."
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://robotest.jaedsync.xyz/#website",
+            "url": "https://robotest.jaedsync.xyz/",
+            "name": "RoboTest Lab",
+            "inLanguage": ["bn", "en"],
+            "description": "বাংলায় ফ্রি অনলাইন Arduino সিমুলেটর, সার্কিট বিল্ডার ও IC টেস্টার।"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://robotest.jaedsync.xyz/#app",
+            "name": "RoboTest Lab",
+            "url": "https://robotest.jaedsync.xyz/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web",
+            "browserRequirements": "Requires JavaScript. Web Serial hardware test needs Chrome or Edge on desktop.",
+            "inLanguage": ["bn", "en"],
+            "image": "https://robotest.jaedsync.xyz/og-image.jpg",
+            "screenshot": "https://robotest.jaedsync.xyz/og-image.jpg",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "11 boards: Arduino Uno, Nano, Mega, Leonardo, Pro Mini, Due, Zero, ESP32, NodeMCU ESP8266, Raspberry Pi Pico, STM32 Blue Pill",
+              "110+ components with realistic visuals and correct pin labels",
+              "Drag & drop breadboard circuit builder",
+              "Arduino code checker and simulator",
+              "IC tester with datasheet pinouts (24 ICs)",
+              "Virtual multimeter and oscilloscope",
+              "30 ready projects",
+              "Real Arduino hardware test over Web Serial (USB)",
+              "Bangla and English interface"
+            ],
+            "description": "Free online Arduino, ESP32, NodeMCU and Pico circuit simulator and breadboard builder in Bangla and English, with 110+ components, IC tester, virtual multimeter and 30 ready projects."
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://robotest.jaedsync.xyz/#faq",
+            "inLanguage": "bn",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "RoboTest Lab কি ফ্রি?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "হ্যাঁ, RoboTest Lab সম্পূর্ণ ফ্রি। ব্রাউজারেই Arduino সার্কিট বানিয়ে সিমুলেশন চালানো যায়, কিছু ইনস্টল করতে হয় না।"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "কোন কোন বোর্ড সাপোর্ট করে?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Arduino Uno, Nano, Mega, Leonardo, Pro Mini, Due, Zero, ESP32, NodeMCU ESP8266, Raspberry Pi Pico এবং STM32 Blue Pill — মোট ১১টি বোর্ড।"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "আসল Arduino বোর্ড দিয়ে টেস্ট করা যায় কি?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "হ্যাঁ, ডেস্কটপ Chrome বা Edge ব্রাউজারে USB দিয়ে আসল বোর্ড কানেক্ট করে Serial Monitor-এ লাইভ ডেটা দেখা যায় (Web Serial)।"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is RoboTest Lab a Tinkercad alternative?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. RoboTest Lab is a free browser-based circuit builder and Arduino simulator with a Bangla interface, 110+ components, an IC tester and 30 ready projects — no installation needed."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>
   <body class="bg-slate-950 text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
-    <div id="root"></div>
+    <!-- Static fallback: shown while the app loads and to crawlers/no-JS visitors.
+         React replaces this content as soon as it mounts. -->
+    <div id="root">
+      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:'Noto Sans Bengali',sans-serif;line-height:1.7">
+        <h1>RoboTest Lab — ফ্রি Arduino সিমুলেটর, সার্কিট বিল্ডার ও IC টেস্টার</h1>
+        <p>
+          RoboTest Lab হলো বাংলায় ফ্রি অনলাইন Arduino সিমুলেটর ও সার্কিট বিল্ডার। হার্ডওয়্যার কেনা বা
+          নষ্ট করার আগেই ব্রাউজারে সার্কিট বানিয়ে, কোড লিখে সিমুলেশন চালিয়ে টেস্ট করুন।
+        </p>
+        <h2>যা যা আছে</h2>
+        <ul>
+          <li>১১টি বোর্ড: Arduino Uno, Nano, Mega, Leonardo, Pro Mini, Due, Zero, ESP32, NodeMCU ESP8266, Raspberry Pi Pico, STM32 Blue Pill</li>
+          <li>১১০+ কম্পোনেন্ট — সেন্সর, মোটর, LCD/OLED, রিলে, আসল পার্টসের মতো চেহারা ও সঠিক পিন</li>
+          <li>IC টেস্টার: ২৪টি IC-র datasheet পিনআউট ও ইন্টার‌্যাক্টিভ টেস্ট</li>
+          <li>ভার্চুয়াল মাল্টিমিটার, অসিলোস্কোপ ও টেস্ট রিপোর্ট</li>
+          <li>৩০টি রেডি প্রজেক্ট — LED Blink থেকে লাইন ফলোয়ার</li>
+          <li>আসল Arduino বোর্ড USB দিয়ে কানেক্ট করে হার্ডওয়্যার টেস্ট (Chrome/Edge)</li>
+        </ul>
+        <h2>সাধারণ প্রশ্ন</h2>
+        <h3>RoboTest Lab কি ফ্রি?</h3>
+        <p>হ্যাঁ, সম্পূর্ণ ফ্রি। ব্রাউজারেই চলে, কিছু ইনস্টল করতে হয় না।</p>
+        <h3>কোন কোন বোর্ড সাপোর্ট করে?</h3>
+        <p>Arduino Uno, Nano, Mega, Leonardo, Pro Mini, Due, Zero, ESP32, NodeMCU ESP8266, Raspberry Pi Pico এবং STM32 Blue Pill — মোট ১১টি বোর্ড।</p>
+        <h3>আসল Arduino বোর্ড দিয়ে টেস্ট করা যায় কি?</h3>
+        <p>হ্যাঁ, ডেস্কটপ Chrome বা Edge-এ USB দিয়ে বোর্ড কানেক্ট করে Serial Monitor-এ লাইভ ডেটা দেখা যায়।</p>
+        <p lang="en">
+          RoboTest Lab is a free online Arduino simulator, breadboard circuit builder and IC tester
+          in Bangla and English — a lightweight Tinkercad alternative that runs entirely in your browser.
+        </p>
+        <p>অ্যাপ লোড হচ্ছে… / Loading the app…</p>
+      </main>
+    </div>
+    <noscript>
+      <p style="text-align:center;padding:16px;font-family:sans-serif">
+        RoboTest Lab চালাতে JavaScript চালু করুন। / Please enable JavaScript to use RoboTest Lab.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
     <script>
       if ('serviceWorker' in navigator) {
